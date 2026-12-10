@@ -1,7 +1,7 @@
 [
   {
     "id": "estuary",
-    "name": "Christchurch Estuary",
+    "name": "Estuary",
     "lat": -43.55,
     "lon": 172.73,
     "notes": "Ferrymead, Humphries Dr. Heart of Chch kite/wing/windsurf; waist-deep (deeper channel on Sumner side). Wind often a few kn stronger than beach. Water 2h before to 3h after Estuary High Tide (or Lyttelton High + 4–6h).",
@@ -23,10 +23,10 @@
   },
   {
     "id": "new_brighton",
-    "name": "New Brighton Pier",
-    "lat": -43.506,
+    "name": "North Beach",
+    "lat": -43.495,
     "lon": 172.735,
-    "notes": "South Shore to North Beach. Good for intermediate kiters in tidal flats and more experienced when swell is up. E–SE works well; if wind swings North, head to North Brighton.",
+    "notes": "North New Brighton beach break. Works well in Northish winds.",
     "defaults": {
       "minWind": 14,
       "dirPreset": "northish",
@@ -66,7 +66,7 @@
   },
   {
     "id": "southshore",
-    "name": "Southshore",
+    "name": "Harlem",
     "lat": -43.553,
     "lon": 172.748,
     "notes": "Rocking Horse Rd / Southshore Spit near the Estuary mouth. Works in NWish winds around high tide (2h before to 2h after High Tide).",

@@ -235,6 +235,13 @@ function loadSavedTides() {
   return false;
 }
 
+function fmtDuration(ms) {
+  const mins = Math.max(0, Math.round(ms / 60000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
 function getTideStatusForTime(ms, rule) {
   const events = state.tideEvents || [];
   const threeHrsMs = 3 * 3600 * 1000;
@@ -270,11 +277,27 @@ function getTideStatusForTime(ms, rule) {
   }
 
   let ok = true;
-  if (rule === "3h_before_high_or_low") ok = Boolean(inPreHigh || inPreLow);
-  if (rule === "3h_before_high") ok = Boolean(inPreHigh);
-  if (rule === "2h_around_high") ok = Boolean(aroundHigh);
+  let countdown = "";
+  if (rule === "3h_before_high_or_low") {
+    ok = Boolean(inPreHigh || inPreLow);
+    if (ok) {
+      const target = inPreHigh && (!inPreLow || nextHigh.ms <= nextLow.ms) ? nextHigh : nextLow;
+      countdown = `${fmtDuration(target.ms - ms)} left`;
+    } else if (nextHigh || nextLow) {
+      const nextEv = !nextLow || (nextHigh && nextHigh.ms < nextLow.ms) ? nextHigh : nextLow;
+      countdown = `opens in ${fmtDuration(nextEv.ms - threeHrsMs - ms)}`;
+    }
+  } else if (rule === "3h_before_high") {
+    ok = Boolean(inPreHigh);
+    if (ok) countdown = `${fmtDuration(nextHigh.ms - ms)} left`;
+    else if (nextHigh) countdown = `opens in ${fmtDuration(nextHigh.ms - threeHrsMs - ms)}`;
+  } else if (rule === "2h_around_high") {
+    ok = Boolean(aroundHigh);
+    if (ok) countdown = `${fmtDuration(aroundHigh.ms + twoHrsMs - ms)} left`;
+    else if (nextHigh) countdown = `opens in ${fmtDuration(nextHigh.ms - twoHrsMs - ms)}`;
+  }
 
-  return { ok, label };
+  return { ok, label, countdown };
 }
 
 // --- Fetching ---
@@ -423,7 +446,7 @@ function renderSelectedSpotCards() {
               <strong>${degToCardinal(cur.wind_direction_10m)}</strong> (${cur.wind_direction_10m}°)
             </div>
           </div>
-          <div class="muted small">Tide: <strong>${tide.label}</strong></div>
+          <div class="muted small">Tide: <strong>${tide.label}</strong>${tide.countdown ? ` · ${tide.countdown}` : ""}</div>
         `;
       }
 
