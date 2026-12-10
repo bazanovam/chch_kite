@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>CHC Kitesurfing</title>
+  <title>Go Kiting!</title>
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <style>
@@ -256,16 +256,7 @@
 <body>
   <div class="wrap">
     <header>
-      <h1 style="display:flex;align-items:center;gap:8px;">
-        <span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#22c55e);display:inline-grid;place-items:center;flex-shrink:0;">
-          <svg width="18" height="18" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M10 26C21 10 43 10 54 26C45 22 38 22 32 26C26 22 19 22 10 26Z" fill="#ffffff"/>
-            <path d="M13 25L32 45M51 25L32 45" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-opacity="0.88"/>
-            <path d="M14 51C20 47 26 47 32 51C38 55 44 55 50 51" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
-          </svg>
-        </span>
-        CHC Kitesurfing
-      </h1>
+      <h1>Go Kiting!</h1>
       <div class="actions">
         <select id="modelSelect" class="btn" aria-label="Model">
           <option value="gfs_seamless">GFS</option>
@@ -418,6 +409,26 @@
       return "After sunset";
     }
 
+    function getWindTrend(data, curMs, curSpeed) {
+      const h = data?.hourly;
+      if (!h?.time?.length || !h?.wind_speed_10m?.length) return "";
+      const prevSpeeds = [];
+      for (let i = 0; i < h.time.length; i++) {
+        const ms = isoMs(h.time[i]);
+        const sp = h.wind_speed_10m[i];
+        if (sp != null && ms < curMs && curMs - ms <= 3 * 3600 * 1000) {
+          prevSpeeds.push(sp);
+        }
+      }
+      if (prevSpeeds.length === 0) return "";
+      const recent = prevSpeeds.slice(-2);
+      const prevAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
+      const diff = curSpeed - prevAvg;
+      if (diff >= 1) return `<span style="color:#22c55e;font-size:0.72rem;" title="Picking up">▲</span>`;
+      if (diff <= -1) return `<span style="color:#ef4444;font-size:0.72rem;" title="Dropping">▼</span>`;
+      return "";
+    }
+
     function getNext3Windows(spotId) {
       const data = forecasts[spotId];
       if (!data?.hourly) return [];
@@ -483,7 +494,9 @@
           const tideArrow = spot.id === "ellesmere"
             ? ""
             : ` · <span style="color:${tCheck.incoming ? "#38bdf8" : "#f59e0b"}" title="${tCheck.incoming ? "Incoming tide" : "Outgoing tide"}">${tCheck.incoming ? "↑" : "↓"}</span>`;
-          nowHtml = `${cur.wind_speed_10m.toFixed(0)} kn · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}${tideArrow}`;
+          const gust = (cur.wind_gusts_10m ?? cur.wind_speed_10m).toFixed(0);
+          const trend = getWindTrend(data, curMs, cur.wind_speed_10m);
+          nowHtml = `${cur.wind_speed_10m.toFixed(0)}${trend} (${gust}) kn · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}${tideArrow}`;
           const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
           subLine = `<div class="spot-sub">${subText}</div>`;
         }
