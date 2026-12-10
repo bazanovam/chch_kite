@@ -479,7 +479,7 @@
           const isOn = cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
           const rot = (cur.wind_direction_10m + 180) % 360;
           dotClass = isOn ? "on" : "skip";
-          nowHtml = `${cur.wind_speed_10m.toFixed(0)} kn <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
+          nowHtml = `${cur.wind_speed_10m.toFixed(0)} kn · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
           const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
           subLine = `<div class="spot-sub">${subText}</div>`;
         }
