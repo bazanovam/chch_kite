@@ -193,6 +193,29 @@
       margin-bottom: 4px;
     }
 
+    .panel-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .dir-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 650;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
     .win-row {
       display: flex;
       justify-content: space-between;
@@ -499,6 +522,11 @@
             : "3h pre-High/Low";
         const onCondText = `${r.minWind}+ kn · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · ${String(r.hourStart).padStart(2, "0")}:00–${String(r.hourEnd).padStart(2, "0")}:00 · ${tideRuleText}`;
 
+        const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const mapsUrl = isApple
+          ? `https://maps.apple.com/?daddr=${spot.lat},${spot.lon}&q=${encodeURIComponent(spot.name)}`
+          : `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lon}`;
+
         return `
           <div class="spot-item ${isOpen ? "open" : ""}">
             <button class="spot-btn" type="button" data-spot="${spot.id}">
@@ -513,7 +541,16 @@
             </button>
             <div class="windows-panel" ${isOpen ? "" : "hidden"}>
               <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
-              <div class="windows-title">Next 3 Windows</div>
+              <div class="panel-top-row">
+                <div class="windows-title" style="margin:0">Next 3 Windows</div>
+                <a class="dir-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                    <circle cx="12" cy="11" r="2.2"/>
+                  </svg>
+                  Get directions
+                </a>
+              </div>
               ${windowsHtml}
             </div>
           </div>
