@@ -1,117 +1,4 @@
-const SPOTS = [
-  {
-    id: "estuary",
-    name: "Christchurch Estuary",
-    lat: -43.55,
-    lon: 172.73,
-    notes:
-      "Ferrymead, Humphries Dr. Heart of Chch kite/wing/windsurf; waist-deep (deeper channel on Sumner side). Wind often a few kn stronger than beach. Water 2h before to 3h after Estuary High Tide (or Lyttelton High + 4–6h).",
-    defaults: {
-      minWind: 12,
-      dirPreset: "eastish",
-      dirMin: 60,
-      dirMax: 120,
-      hourStart: 10,
-      hourEnd: 21,
-      tideRule: "3h_before_high_or_low"
-    },
-    links: [
-      { label: "Groundswell Guide ↗", url: "https://groundswell.co.nz/blogs/locations/christchurch-estuary" },
-      { label: "Windguru 6381 ↗", url: "https://www.windguru.cz/6381" },
-      { label: "Zephyr Live ↗", url: "https://www.zephyrapp.nz/" },
-      { label: "WindWatch ↗", url: "https://windwatch.co.nz/christchurch" }
-    ]
-  },
-  {
-    id: "new_brighton",
-    name: "New Brighton Pier",
-    lat: -43.506,
-    lon: 172.735,
-    notes:
-      "South Shore to North Beach. Good for intermediate kiters in tidal flats and more experienced when swell is up. E–SE works well; if wind swings North, head to North Brighton.",
-    defaults: {
-      minWind: 14,
-      dirPreset: "northish",
-      dirMin: 315,
-      dirMax: 45,
-      hourStart: 10,
-      hourEnd: 21,
-      tideRule: "any"
-    },
-    links: [
-      { label: "Groundswell Guide ↗", url: "https://groundswell.co.nz/blogs/locations/new-brighton-beaches" },
-      { label: "Windguru 6381 ↗", url: "https://www.windguru.cz/6381" },
-      { label: "Zephyr Live ↗", url: "https://www.zephyrapp.nz/" },
-      { label: "WindWatch ↗", url: "https://windwatch.co.nz/christchurch" }
-    ]
-  },
-  {
-    id: "sumner",
-    name: "Sumner Beach",
-    lat: -43.57,
-    lon: 172.76,
-    notes:
-      "Very busy beach — be considerate. Works in N, NE–SE (onshore + incoming tide, 15+ kn), or NW (cross-offshore, experienced only, wave riding). Strong tidal current near Estuary mouth; South Shore (Rocking Horse Rd) is an alternative.",
-    defaults: {
-      minWind: 12,
-      dirPreset: "nw",
-      dirMin: 285,
-      dirMax: 345,
-      hourStart: 10,
-      hourEnd: 21,
-      tideRule: "any"
-    },
-    links: [
-      { label: "Groundswell Guide ↗", url: "https://groundswell.co.nz/blogs/locations/sumner" },
-      { label: "Windguru 6381 ↗", url: "https://www.windguru.cz/6381" },
-      { label: "Zephyr Live ↗", url: "https://www.zephyrapp.nz/" }
-    ]
-  },
-  {
-    id: "ellesmere",
-    name: "Lake Ellesmere",
-    lat: -43.78,
-    lon: 172.45,
-    notes:
-      "Lakeside Domain / Timber Yard Point (via Leeston). Shallow flatwater lake with no tide — accelerates wind (E, NE, S, or SW). Muddy bottom (bring booties), no rescue service (kite with a buddy).",
-    defaults: {
-      minWind: 12,
-      dirPreset: "swish",
-      dirMin: 195,
-      dirMax: 260,
-      hourStart: 10,
-      hourEnd: 21,
-      tideRule: "any"
-    },
-    links: [
-      { label: "Groundswell Guide ↗", url: "https://groundswell.co.nz/blogs/locations/lake-ellesmere-te-waihora" },
-      { label: "Zephyr Live ↗", url: "https://www.zephyrapp.nz/" },
-      { label: "WindWatch ↗", url: "https://windwatch.co.nz/christchurch" }
-    ]
-  },
-  {
-    id: "lyttelton",
-    name: "Lyttelton Harbour",
-    lat: -43.61,
-    lon: 172.72,
-    notes:
-      "Naval Point & Charteris Bay. Great bump & jump with outgoing tide; wind is normally 4–5 kn stronger than the Estuary. Intermediates (waterstarting) to advanced. Launch from windsurf ramp next to Public Boat Ramp.",
-    defaults: {
-      minWind: 12,
-      dirPreset: "ne_e",
-      dirMin: 30,
-      dirMax: 100,
-      hourStart: 10,
-      hourEnd: 21,
-      tideRule: "any"
-    },
-    links: [
-      { label: "Groundswell Guide ↗", url: "https://groundswell.co.nz/blogs/locations/lyttelton-harbour" },
-      { label: "Zephyr Live ↗", url: "https://www.zephyrapp.nz/" },
-      { label: "WindWatch ↗", url: "https://windwatch.co.nz/christchurch" }
-    ]
-  }
-];
+let SPOTS = [];
 
 const DIR_PRESETS = {
   eastish: [60, 120],
@@ -156,11 +43,11 @@ function loadInitialSelectedSpots() {
 
 const state = {
   activeView: "windows",
-  selectedSpotIds: loadInitialSelectedSpots(),
+  selectedSpotIds: [],
   hourlySpotId: "estuary",
   settingsSpotId: "estuary",
   model: "gfs_seamless",
-  rulesBySpot: loadInitialRulesBySpot(),
+  rulesBySpot: {},
   forecasts: {}, // key `${spotId}:${model}` -> Open-Meteo JSON
   tideEvents: null,
   tideSourceLabel: ""
@@ -351,22 +238,29 @@ function loadSavedTides() {
 function getTideStatusForTime(ms, rule) {
   const events = state.tideEvents || [];
   const threeHrsMs = 3 * 3600 * 1000;
+  const twoHrsMs = 2 * 3600 * 1000;
   let nextHigh = null;
   let nextLow = null;
+  let aroundHigh = null;
 
   for (const ev of events) {
+    if (ev.type === "H" && Math.abs(ev.ms - ms) <= twoHrsMs && !aroundHigh) {
+      aroundHigh = ev;
+    }
     if (ev.ms >= ms - 15 * 60 * 1000) {
       if (ev.type === "H" && !nextHigh) nextHigh = ev;
       if (ev.type === "L" && !nextLow) nextLow = ev;
-      if (nextHigh && nextLow) break;
     }
+    if (nextHigh && nextLow && aroundHigh) break;
   }
 
   const inPreHigh = nextHigh && nextHigh.ms - ms <= threeHrsMs && nextHigh.ms - ms >= -15 * 60 * 1000;
   const inPreLow = nextLow && nextLow.ms - ms <= threeHrsMs && nextLow.ms - ms >= -15 * 60 * 1000;
 
   let label = "—";
-  if (inPreHigh) {
+  if (rule === "2h_around_high" && aroundHigh) {
+    label = `High ±2h (${formatTimeHHMM(aroundHigh.ms)})`;
+  } else if (inPreHigh) {
     label = `Pre-High (${formatTimeHHMM(nextHigh.ms)})`;
   } else if (inPreLow) {
     label = `Pre-Low (${formatTimeHHMM(nextLow.ms)})`;
@@ -378,6 +272,7 @@ function getTideStatusForTime(ms, rule) {
   let ok = true;
   if (rule === "3h_before_high_or_low") ok = Boolean(inPreHigh || inPreLow);
   if (rule === "3h_before_high") ok = Boolean(inPreHigh);
+  if (rule === "2h_around_high") ok = Boolean(aroundHigh);
 
   return { ok, label };
 }
@@ -535,6 +430,8 @@ function renderSelectedSpotCards() {
       const tideLabel =
         rules.tideRule === "any"
           ? "Any tide"
+          : rules.tideRule === "2h_around_high"
+          ? "±2h High"
           : rules.tideRule === "3h_before_high"
           ? "3h pre-High"
           : "3h pre-High/Low";
@@ -770,7 +667,21 @@ function setWindguruHidden(hidden) {
 }
 
 // --- Init ---
-function init() {
+async function init() {
+  try {
+    const res = await fetch("spots.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    SPOTS = await res.json();
+  } catch (err) {
+    els.sessionsSummary.textContent = `Failed to load spots.json: ${err.message}`;
+    return;
+  }
+
+  state.rulesBySpot = loadInitialRulesBySpot();
+  state.selectedSpotIds = loadInitialSelectedSpots();
+  state.hourlySpotId = state.selectedSpotIds[0] || SPOTS[0]?.id || "";
+  state.settingsSpotId = SPOTS[0]?.id || "";
+
   const wgHidden = localStorage.getItem(STORAGE_WG_HIDDEN_KEY) === "1";
   setWindguruHidden(wgHidden);
   els.toggleWindguruBtn.addEventListener("click", () => {

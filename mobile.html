@@ -222,43 +222,7 @@
   </div>
 
   <script>
-    const SPOTS = [
-      {
-        id: "estuary",
-        name: "Christchurch Estuary",
-        lat: -43.55,
-        lon: 172.73,
-        defaults: { minWind: 12, dirMin: 60, dirMax: 120, hourStart: 10, hourEnd: 21, tideRule: "3h_before_high_or_low" }
-      },
-      {
-        id: "new_brighton",
-        name: "New Brighton Pier",
-        lat: -43.506,
-        lon: 172.735,
-        defaults: { minWind: 14, dirMin: 315, dirMax: 45, hourStart: 10, hourEnd: 21, tideRule: "any" }
-      },
-      {
-        id: "sumner",
-        name: "Sumner Beach",
-        lat: -43.57,
-        lon: 172.76,
-        defaults: { minWind: 12, dirMin: 285, dirMax: 345, hourStart: 10, hourEnd: 21, tideRule: "any" }
-      },
-      {
-        id: "ellesmere",
-        name: "Lake Ellesmere",
-        lat: -43.78,
-        lon: 172.45,
-        defaults: { minWind: 12, dirMin: 195, dirMax: 260, hourStart: 10, hourEnd: 21, tideRule: "any" }
-      },
-      {
-        id: "lyttelton",
-        name: "Lyttelton Harbour",
-        lat: -43.61,
-        lon: 172.72,
-        defaults: { minWind: 12, dirMin: 30, dirMax: 100, hourStart: 10, hourEnd: 21, tideRule: "any" }
-      }
-    ];
+    let SPOTS = [];
 
     const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
     const STORAGE_RULES_KEY = "chch_kite_rules_v1";
@@ -323,18 +287,21 @@
 
     function tideCheck(ms, rule) {
       const threeHrs = 3 * 3600 * 1000;
-      let nextH = null, nextL = null;
+      const twoHrs = 2 * 3600 * 1000;
+      let nextH = null, nextL = null, aroundH = null;
       for (const ev of tideEvents) {
+        if (ev.type === "H" && Math.abs(ev.ms - ms) <= twoHrs && !aroundH) aroundH = ev;
         if (ev.ms >= ms - 15 * 60 * 1000) {
           if (ev.type === "H" && !nextH) nextH = ev;
           if (ev.type === "L" && !nextL) nextL = ev;
-          if (nextH && nextL) break;
         }
+        if (nextH && nextL && aroundH) break;
       }
       const preH = nextH && nextH.ms - ms <= threeHrs && nextH.ms - ms >= -15 * 60 * 1000;
       const preL = nextL && nextL.ms - ms <= threeHrs && nextL.ms - ms >= -15 * 60 * 1000;
       let label = "Any tide";
-      if (preH) label = `Pre-High ${fmtHHMM(nextH.ms)}`;
+      if (rule === "2h_around_high" && aroundH) label = `High ±2h ${fmtHHMM(aroundH.ms)}`;
+      else if (preH) label = `Pre-High ${fmtHHMM(nextH.ms)}`;
       else if (preL) label = `Pre-Low ${fmtHHMM(nextL.ms)}`;
       else if (nextH && nextL) {
         const n = nextH.ms < nextL.ms ? nextH : nextL;
@@ -343,6 +310,7 @@
       let ok = true;
       if (rule === "3h_before_high_or_low") ok = Boolean(preH || preL);
       if (rule === "3h_before_high") ok = Boolean(preH);
+      if (rule === "2h_around_high") ok = Boolean(aroundH);
       return { ok, label };
     }
 
@@ -466,6 +434,10 @@
       btn.textContent = "…";
       const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
       try {
+        if (SPOTS.length === 0) {
+          const sRes = await fetch("spots.json");
+          if (sRes.ok) SPOTS = await sRes.json();
+        }
         await Promise.all(
           SPOTS.map(async (spot) => {
             const url =
