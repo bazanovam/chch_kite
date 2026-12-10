@@ -182,6 +182,16 @@
       margin-bottom: 2px;
     }
 
+    .cond-box {
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 9px;
+      padding: 7px 10px;
+      margin-bottom: 4px;
+    }
+
     .win-row {
       display: flex;
       justify-content: space-between;
@@ -456,6 +466,16 @@
               })
               .join("");
 
+        const tideRuleText =
+          r.tideRule === "any"
+            ? "Any tide"
+            : r.tideRule === "2h_around_high"
+            ? "±2h High tide"
+            : r.tideRule === "3h_before_high"
+            ? "3h pre-High"
+            : "3h pre-High/Low";
+        const onCondText = `${r.minWind}+ kn · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · ${String(r.hourStart).padStart(2, "0")}:00–${String(r.hourEnd).padStart(2, "0")}:00 · ${tideRuleText}`;
+
         return `
           <div class="spot-item ${isOpen ? "open" : ""}">
             <button class="spot-btn" type="button" data-spot="${spot.id}">
@@ -469,6 +489,7 @@
               <span class="spot-now">${nowHtml}</span>
             </button>
             <div class="windows-panel" ${isOpen ? "" : "hidden"}>
+              <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
               <div class="windows-title">Next 3 Windows</div>
               ${windowsHtml}
             </div>
