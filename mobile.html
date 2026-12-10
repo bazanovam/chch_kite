@@ -95,10 +95,11 @@
 
     .spot-btn {
       width: 100%;
+      min-height: 66px;
       border: none;
       background: transparent;
       color: inherit;
-      padding: 15px 14px;
+      padding: 13px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -373,6 +374,26 @@
       return { ok, label, countdown };
     }
 
+    function sunCheck(data, nowMs, rules) {
+      const sunrises = data?.daily?.sunrise;
+      const sunsets = data?.daily?.sunset;
+      if (!sunrises?.length || !sunsets?.length) {
+        return `Daylight ${String(rules.hourStart).padStart(2, "0")}:00–${String(rules.hourEnd).padStart(2, "0")}:00`;
+      }
+      for (let i = 0; i < sunsets.length; i++) {
+        const srMs = isoMs(sunrises[i]);
+        const ssMs = isoMs(sunsets[i]);
+        const openMs = Math.max(srMs, isoMs(`${sunrises[i].slice(0, 10)}T${String(rules.hourStart).padStart(2, "0")}:00`));
+        if (nowMs < openMs) {
+          return `Opens in ${fmtDuration(openMs - nowMs)}`;
+        }
+        if (nowMs <= ssMs) {
+          return `Sunset (${fmtHHMM(ssMs)}): ${fmtDuration(ssMs - nowMs)} left`;
+        }
+      }
+      return "After sunset";
+    }
+
     function getNext3Windows(spotId) {
       const data = forecasts[spotId];
       if (!data?.hourly) return [];
@@ -426,16 +447,18 @@
         const r = loadRules(spot.id);
         let dotClass = "";
         let nowHtml = "…";
-        let tideSub = "";
+        let subLine = `<div class="spot-sub">Loading…</div>`;
 
         if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
           const cur = data.current;
-          const tCheck = tideCheck(isoMs(cur.time), r.tideRule);
+          const curMs = isoMs(cur.time);
+          const tCheck = tideCheck(curMs, r.tideRule);
           const isOn = cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
           const rot = (cur.wind_direction_10m + 180) % 360;
           dotClass = isOn ? "on" : "skip";
           nowHtml = `${cur.wind_speed_10m.toFixed(0)} kn <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
-          if (tCheck.countdown) tideSub = `<div class="spot-sub">${tCheck.countdown}</div>`;
+          const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
+          subLine = `<div class="spot-sub">${subText}</div>`;
         }
 
         const isOpen = openSpotId === spot.id;
@@ -483,7 +506,7 @@
                 <span class="dot ${dotClass}"></span>
                 <span>
                   <span class="spot-name">${spot.name}</span>
-                  ${tideSub}
+                  ${subLine}
                 </span>
               </span>
               <span class="spot-now">${nowHtml}</span>
@@ -521,6 +544,7 @@
             const url =
               `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
               `&hourly=wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
+              `&daily=sunrise,sunset` +
               `&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
               `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
             const res = await fetch(url);
