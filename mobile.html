@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Chch Kite · Mobile</title>
+  <style>
+    :root {
+      --bg: #08121e;
+      --card: #101e2e;
+      --card-open: #15273b;
+      --border: rgba(148, 184, 218, 0.16);
+      --text: #e8f1fa;
+      --muted: #8ea7bf;
+      --green: #22c55e;
+      --red: #ef4444;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .wrap {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 2px 6px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .spot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .spot-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+
+    .spot-item.open {
+      background: var(--card-open);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .spot-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: inherit;
+      padding: 15px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .spot-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--muted);
+    }
+
+    .dot.on {
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.65);
+    }
+
+    .dot.skip {
+      background: var(--red);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+    }
+
+    .spot-name {
+      font-size: 1rem;
+      font-weight: 650;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spot-now {
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .windows-panel {
+      border-top: 1px solid var(--border);
+      padding: 10px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .windows-panel[hidden] {
+      display: none;
+    }
+
+    .windows-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .win-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(8, 18, 30, 0.55);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+    }
+
+    .win-when {
+      font-size: 0.88rem;
+      font-weight: 650;
+    }
+
+    .win-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .win-wind {
+      text-align: right;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #4ade80;
+      flex-shrink: 0;
+    }
+
+    .empty {
+      font-size: 0.84rem;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🪁 Chch Kite</h1>
+      <div class="actions">
+        <button id="refreshBtn" class="btn" type="button">↻</button>
+        <a href="index.html" class="btn">Full view</a>
+      </div>
+    </header>
+
+    <div id="spotList" class="spot-list"></div>
+  </div>
+
+  <script>
+    const SPOTS = [
+      {
+        id: "estuary",
+        name: "Christchurch Estuary",
+        lat: -43.55,
+        lon: 172.73,
+        defaults: { minWind: 12, dirMin: 60, dirMax: 120, hourStart: 10, hourEnd: 21, tideRule: "3h_before_high_or_low" }
+      },
+      {
+        id: "new_brighton",
+        name: "New Brighton Pier",
+        lat: -43.506,
+        lon: 172.735,
+        defaults: { minWind: 14, dirMin: 315, dirMax: 45, hourStart: 10, hourEnd: 21, tideRule: "any" }
+      },
+      {
+        id: "sumner",
+        name: "Sumner Beach",
+        lat: -43.57,
+        lon: 172.76,
+        defaults: { minWind: 12, dirMin: 285, dirMax: 345, hourStart: 10, hourEnd: 21, tideRule: "any" }
+      },
+      {
+        id: "ellesmere",
+        name: "Lake Ellesmere",
+        lat: -43.78,
+        lon: 172.45,
+        defaults: { minWind: 12, dirMin: 195, dirMax: 260, hourStart: 10, hourEnd: 21, tideRule: "any" }
+      },
+      {
+        id: "lyttelton",
+        name: "Lyttelton Harbour",
+        lat: -43.61,
+        lon: 172.72,
+        defaults: { minWind: 12, dirMin: 30, dirMax: 100, hourStart: 10, hourEnd: 21, tideRule: "any" }
+      }
+    ];
+
+    const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
+    const STORAGE_RULES_KEY = "chch_kite_rules_v1";
+
+    let openSpotId = null;
+    let tideEvents = [];
+    const forecasts = {};
+
+    function loadRules(spotId) {
+      const base = SPOTS.find((s) => s.id === spotId).defaults;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_RULES_KEY) || "{}");
+        return saved[spotId] ? { ...base, ...saved[spotId] } : base;
+      } catch {
+        return base;
+      }
+    }
+
+    function loadTides(startMs) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_TIDES_KEY) || "null");
+        if (Array.isArray(saved?.events) && saved.events.length > 0) return saved.events;
+      } catch {}
+      const anchorHighMs = Date.parse("2026-12-09T17:45:00+13:00");
+      const halfCycleMs = 6.21028 * 3600 * 1000;
+      const endMs = startMs + 12 * 24 * 3600 * 1000;
+      const events = [];
+      let idx = Math.floor((startMs - anchorHighMs) / halfCycleMs) - 2;
+      while (true) {
+        const ms = anchorHighMs + idx * halfCycleMs;
+        if (ms > endMs + halfCycleMs) break;
+        if (ms >= startMs - halfCycleMs) events.push({ ms, type: Math.abs(idx) % 2 === 0 ? "H" : "L" });
+        idx++;
+      }
+      return events;
+    }
+
+    function degToCard(deg) {
+      const dirs = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+      return dirs[Math.round(deg / 22.5) % 16];
+    }
+
+    function dirOk(deg, min, max) {
+      if (min === 0 && max === 360) return true;
+      return min <= max ? deg >= min && deg <= max : deg >= min || deg <= max;
+    }
+
+    function isoMs(iso) {
+      return Date.parse(iso + ":00+13:00");
+    }
+
+    function fmtHHMM(ms) {
+      return new Date(ms).toLocaleTimeString("en-NZ", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "Pacific/Auckland"
+      });
+    }
+
+    function tideCheck(ms, rule) {
+      const threeHrs = 3 * 3600 * 1000;
+      let nextH = null, nextL = null;
+      for (const ev of tideEvents) {
+        if (ev.ms >= ms - 15 * 60 * 1000) {
+          if (ev.type === "H" && !nextH) nextH = ev;
+          if (ev.type === "L" && !nextL) nextL = ev;
+          if (nextH && nextL) break;
+        }
+      }
+      const preH = nextH && nextH.ms - ms <= threeHrs && nextH.ms - ms >= -15 * 60 * 1000;
+      const preL = nextL && nextL.ms - ms <= threeHrs && nextL.ms - ms >= -15 * 60 * 1000;
+      let label = "Any tide";
+      if (preH) label = `Pre-High ${fmtHHMM(nextH.ms)}`;
+      else if (preL) label = `Pre-Low ${fmtHHMM(nextL.ms)}`;
+      else if (nextH && nextL) {
+        const n = nextH.ms < nextL.ms ? nextH : nextL;
+        label = `${n.type === "H" ? "High" : "Low"} ${fmtHHMM(n.ms)}`;
+      }
+      let ok = true;
+      if (rule === "3h_before_high_or_low") ok = Boolean(preH || preL);
+      if (rule === "3h_before_high") ok = Boolean(preH);
+      return { ok, label };
+    }
+
+    function getNext3Windows(spotId) {
+      const data = forecasts[spotId];
+      if (!data?.hourly) return [];
+      const r = loadRules(spotId);
+      const h = data.hourly;
+      const nowMs = Date.now();
+      const matching = [];
+
+      for (let i = 0; i < h.time.length; i++) {
+        const t = h.time[i];
+        const sp = h.wind_speed_10m[i];
+        const dr = h.wind_direction_10m[i];
+        if (sp == null || dr == null) continue;
+        const ms = isoMs(t);
+        if (ms < nowMs - 3600 * 1000) continue;
+        const hr = Number(t.slice(11, 13));
+        const tide = tideCheck(ms, r.tideRule);
+        if (hr >= r.hourStart && hr <= r.hourEnd && sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax) && tide.ok) {
+          matching.push({ t, hr, ms, sp, gu: h.wind_gusts_10m[i] ?? sp, dr, tideLabel: tide.label });
+        }
+      }
+
+      const sessions = [];
+      for (const m of matching) {
+        const datePart = m.t.slice(0, 10);
+        const prev = sessions[sessions.length - 1];
+        if (prev && prev.datePart === datePart && m.hr - prev.endHr <= 1) {
+          prev.endHr = m.hr;
+          prev.items.push(m);
+        } else {
+          sessions.push({ datePart, startHr: m.hr, endHr: m.hr, items: [m] });
+        }
+      }
+      return sessions.slice(0, 3);
+    }
+
+    function fmtDate(iso) {
+      const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-NZ", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC"
+      });
+    }
+
+    function render() {
+      const list = document.getElementById("spotList");
+      list.innerHTML = SPOTS.map((spot) => {
+        const data = forecasts[spot.id];
+        const r = loadRules(spot.id);
+        let dotClass = "";
+        let nowText = "…";
+
+        if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
+          const cur = data.current;
+          const tCheck = tideCheck(isoMs(cur.time), r.tideRule);
+          const isOn = cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
+          dotClass = isOn ? "on" : "skip";
+          nowText = `${cur.wind_speed_10m.toFixed(0)} kn · ${degToCard(cur.wind_direction_10m)}`;
+        }
+
+        const isOpen = openSpotId === spot.id;
+        const windows = isOpen ? getNext3Windows(spot.id) : [];
+
+        const windowsHtml = !isOpen
+          ? ""
+          : windows.length === 0
+          ? `<div class="empty">No matching windows in the next 10 days.</div>`
+          : windows
+              .map((w) => {
+                const avg = (w.items.reduce((a, b) => a + b.sp, 0) / w.items.length).toFixed(0);
+                const maxG = Math.max(...w.items.map((x) => x.gu)).toFixed(0);
+                const dir = degToCard(w.items[Math.floor(w.items.length / 2)].dr);
+                const sHr = String(w.startHr).padStart(2, "0") + ":00";
+                const eHr = String(w.endHr + 1).padStart(2, "0") + ":00";
+                return `
+                  <div class="win-row">
+                    <div>
+                      <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
+                      <div class="win-sub">${dir} · ${w.items[0].tideLabel}</div>
+                    </div>
+                    <div class="win-wind">${avg} kn<div class="win-sub">G ${maxG}</div></div>
+                  </div>
+                `;
+              })
+              .join("");
+
+        return `
+          <div class="spot-item ${isOpen ? "open" : ""}">
+            <button class="spot-btn" type="button" data-spot="${spot.id}">
+              <span class="spot-left">
+                <span class="dot ${dotClass}"></span>
+                <span class="spot-name">${spot.name}</span>
+              </span>
+              <span class="spot-now">${nowText}</span>
+            </button>
+            <div class="windows-panel" ${isOpen ? "" : "hidden"}>
+              <div class="windows-title">Next 3 Windows</div>
+              ${windowsHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll(".spot-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.spot;
+          openSpotId = openSpotId === id ? null : id;
+          render();
+        });
+      });
+    }
+
+    async function loadAll() {
+      const btn = document.getElementById("refreshBtn");
+      btn.disabled = true;
+      btn.textContent = "…";
+      try {
+        await Promise.all(
+          SPOTS.map(async (spot) => {
+            const url =
+              `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
+              `&hourly=wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
+              `&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+              `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10&models=gfs_seamless`;
+            const res = await fetch(url);
+            if (res.ok) forecasts[spot.id] = await res.json();
+          })
+        );
+        const firstTime = forecasts[SPOTS[0].id]?.hourly?.time?.[0];
+        tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "↻";
+        render();
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    render();
+    loadAll();
+  </script>
+</body>
+</html>
