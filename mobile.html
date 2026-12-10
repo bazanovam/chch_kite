@@ -394,7 +394,8 @@
         if (ok) countdown = `Tide: ${fmtDuration(aroundH.ms + twoHrs - ms)} left`;
         else if (nextH) countdown = `Tide opens in ${fmtDuration(nextH.ms - twoHrs - ms)}`;
       }
-      return { ok, label, countdown };
+      const incoming = nextH && nextL ? nextH.ms < nextL.ms : Boolean(nextH);
+      return { ok, label, countdown, incoming };
     }
 
     function sunCheck(data, nowMs, rules) {
@@ -479,7 +480,10 @@
           const isOn = cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
           const rot = (cur.wind_direction_10m + 180) % 360;
           dotClass = isOn ? "on" : "skip";
-          nowHtml = `${cur.wind_speed_10m.toFixed(0)} kn · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
+          const tideArrow = spot.id === "ellesmere"
+            ? ""
+            : ` · <span style="color:${tCheck.incoming ? "#38bdf8" : "#f59e0b"}" title="${tCheck.incoming ? "Incoming tide" : "Outgoing tide"}">${tCheck.incoming ? "↑" : "↓"}</span>`;
+          nowHtml = `${cur.wind_speed_10m.toFixed(0)} kn · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}${tideArrow}`;
           const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
           subLine = `<div class="spot-sub">${subText}</div>`;
         }
