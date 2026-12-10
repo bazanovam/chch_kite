@@ -4,6 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chch Kite — Suitable Kitesurfing Windows</title>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("full") === "1") {
+        sessionStorage.setItem("chch_kite_force_full", "1");
+        return;
+      }
+      if (sessionStorage.getItem("chch_kite_force_full") === "1") return;
+      const isMobile =
+        /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        window.matchMedia("(max-width: 768px)").matches;
+      if (isMobile) {
+        window.location.replace("mobile.html");
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>

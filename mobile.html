@@ -68,6 +68,10 @@
       cursor: pointer;
     }
 
+    select.btn {
+      padding: 6px 8px;
+    }
+
     .spot-list {
       display: flex;
       flex-direction: column;
@@ -203,8 +207,14 @@
     <header>
       <h1>🪁 Chch Kite</h1>
       <div class="actions">
+        <select id="modelSelect" class="btn" aria-label="Model">
+          <option value="gfs_seamless">GFS</option>
+          <option value="best_match">Best</option>
+          <option value="ecmwf_ifs025">ECMWF</option>
+          <option value="icon_seamless">ICON</option>
+        </select>
         <button id="refreshBtn" class="btn" type="button">↻</button>
-        <a href="index.html" class="btn">Full view</a>
+        <a href="index.html?full=1" class="btn">Full</a>
       </div>
     </header>
 
@@ -252,9 +262,11 @@
 
     const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
     const STORAGE_RULES_KEY = "chch_kite_rules_v1";
+    const STORAGE_MODEL_KEY = "chch_kite_model_v1";
 
     let openSpotId = null;
     let tideEvents = [];
+    let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gfs_seamless";
     const forecasts = {};
 
     function loadRules(spotId) {
@@ -452,6 +464,7 @@
       const btn = document.getElementById("refreshBtn");
       btn.disabled = true;
       btn.textContent = "…";
+      const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
       try {
         await Promise.all(
           SPOTS.map(async (spot) => {
@@ -459,7 +472,7 @@
               `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
               `&hourly=wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
               `&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
-              `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10&models=gfs_seamless`;
+              `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
             const res = await fetch(url);
             if (res.ok) forecasts[spot.id] = await res.json();
           })
@@ -472,6 +485,14 @@
         render();
       }
     }
+
+    const modelSelect = document.getElementById("modelSelect");
+    modelSelect.value = currentModel;
+    modelSelect.addEventListener("change", () => {
+      currentModel = modelSelect.value;
+      localStorage.setItem(STORAGE_MODEL_KEY, currentModel);
+      loadAll();
+    });
 
     document.getElementById("refreshBtn").addEventListener("click", loadAll);
     render();
