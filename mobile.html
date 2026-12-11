@@ -280,9 +280,16 @@
       color: var(--text);
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .spot-now-top {
       display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      align-items: baseline;
+      gap: 6px;
     }
 
     .avg-val {
@@ -295,12 +302,13 @@
     .gust-val {
       color: var(--muted);
       font-weight: 500;
-      font-size: 0.84rem;
+      font-size: 0.76rem;
     }
 
     .unit-lbl {
-      color: var(--muted);
-      font-size: 0.76rem;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
     }
 
     .arrow {
@@ -889,7 +897,13 @@
           const avgStr = convertWind(cur.wind_speed_10m);
           const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
 
-          nowHtml = `<strong class="avg-val">${avgStr}</strong> <span class="gust-val">${gustStr}</span> <span class="unit-lbl">${uLbl}</span> · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
+          nowHtml = `
+            <span class="spot-now-top">
+              <span><strong class="avg-val">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
+              <span>${degToCard(cur.wind_direction_10m)} <span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
+            </span>
+            <span class="gust-val">G <strong>${gustStr}</strong> ${uLbl}</span>
+          `;
 
           let subText = "No window in 10d";
           if (isOn) {
