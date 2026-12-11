@@ -1227,8 +1227,7 @@
           const nextWin = windowsAll.find((w) => w.startMs > curMs);
           if (nextWin) {
             const hrsUntil = (nextWin.startMs - curMs) / 3600000;
-            const prefix = nextWin.hasFullOn ? "Next" : "Close";
-            subText = `${prefix} in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
+            subText = `Next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
           }
         }
         subLine = `<div class="spot-sub">${subText}</div>`;
@@ -1253,7 +1252,7 @@
               return `
                 <div class="win-row ${w.hasFullOn ? "" : "amber"}">
                   <div>
-                    <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}${w.hasFullOn ? "" : " · Close"}</div>
+                    <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
                     <div class="win-sub">${w.items[0].tideLabel}</div>
                   </div>
                   <div class="spot-now">
