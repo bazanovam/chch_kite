@@ -200,20 +200,60 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 8px 10px 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      overflow: hidden;
     }
 
-    .tide-bar-top {
+    .tide-bar-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: inherit;
+      padding: 9px 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.74rem;
+      gap: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .tide-bar-title {
       color: var(--muted);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .tide-bar-summary {
+      color: var(--text);
       font-weight: 600;
-      padding: 0 2px;
+      font-size: 0.76rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tide-bar-body {
+      padding: 2px 10px 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .tide-bar-body[hidden] {
+      display: none;
+    }
+
+    .tide-bar-subrow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
     }
 
     .tide-svg {
@@ -486,6 +526,7 @@
 
     let openSpotId = null;
     const foldedCities = {};
+    const openWidgets = {}; // e.g. "tide:Christchurch": true, "wind:Christchurch": true
     let tideEvents = [];
     let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gfs_seamless";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
@@ -817,9 +858,9 @@
       });
     }
 
-    function buildTideGraphHtml(nowMs) {
+    function buildTideGraphHtml(city, nowMs) {
       if (!tideEvents || tideEvents.length < 2) {
-        return `<div class="empty">Loading tide graph…</div>`;
+        return `<div class="tide-bar"><div class="tide-bar-btn"><span class="tide-bar-title">Tide</span><span class="tide-bar-summary">Loading…</span></div></div>`;
       }
 
       const startMs = nowMs - 3 * 3600 * 1000;
@@ -851,9 +892,7 @@
       const pts = [];
       for (let i = 0; i <= steps; i++) {
         const ms = startMs + (spanMs * i) / steps;
-        const x = xFor(ms);
-        const y = midY - valAt(ms) * amp;
-        pts.push({ x, y });
+        pts.push({ x: xFor(ms), y: midY - valAt(ms) * amp });
       }
 
       const curveD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
@@ -862,6 +901,15 @@
       const nowX = xFor(nowMs);
       const nowY = midY - valAt(nowMs) * amp;
       const nowTide = tideCheck(nowMs, "any");
+
+      const nextTwo = tideEvents.filter((ev) => ev.ms >= nowMs - 10 * 60 * 1000).slice(0, 2);
+      const nextSummary = nextTwo
+        .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "H" : "L"} ${fmtHHMM(ev.ms)}</span>`)
+        .join(" · ");
+      const summaryHtml = `<span style="color:${nowTide.incoming ? "#38bdf8" : "#f59e0b"}">${nowTide.incoming ? "↑" : "↓"}</span> ${nextSummary}`;
+
+      const widgetKey = `tide:${city}`;
+      const isOpen = Boolean(openWidgets[widgetKey]);
 
       const labelsHtml = tideEvents
         .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
@@ -876,56 +924,64 @@
 
       return `
         <div class="tide-bar">
-          <div class="tide-bar-top">
-            <span>Tide</span>
-            <span>${nowTide.incoming ? "Incoming ↑" : "Outgoing ↓"}</span>
+          <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
+            <span class="tide-bar-title">Tide</span>
+            <span class="tide-bar-summary">${summaryHtml} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
+          </button>
+          <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
+            <div class="tide-bar-subrow">
+              <span>-3h to +27h</span>
+              <span>${nowTide.incoming ? "Incoming ↑" : "Outgoing ↓"}</span>
+            </div>
+            <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
+              <defs>
+                <linearGradient id="tideGreen" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
+                  <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
+                </linearGradient>
+                <linearGradient id="tideRed" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06"/>
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0.65"/>
+                </linearGradient>
+                <clipPath id="aboveMid">
+                  <rect x="0" y="0" width="${W}" height="${midY}"/>
+                </clipPath>
+                <clipPath id="belowMid">
+                  <rect x="0" y="${midY}" width="${W}" height="${H - midY}"/>
+                </clipPath>
+              </defs>
+
+              <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,184,218,0.2)" stroke-width="1"/>
+              <path d="${areaD}" fill="url(#tideGreen)" clip-path="url(#aboveMid)"/>
+              <path d="${areaD}" fill="url(#tideRed)" clip-path="url(#belowMid)"/>
+              <path d="${curveD}" fill="none" stroke="#e8f1fa" stroke-width="1.8" stroke-linecap="round"/>
+
+              <line x1="${nowX.toFixed(1)}" y1="4" x2="${nowX.toFixed(1)}" y2="${H - 4}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.5" fill="#38bdf8" stroke="#08121e" stroke-width="1.5"/>
+
+              ${labelsHtml}
+            </svg>
           </div>
-          <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
-            <defs>
-              <linearGradient id="tideGreen" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
-                <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
-              </linearGradient>
-              <linearGradient id="tideRed" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06"/>
-                <stop offset="100%" stop-color="#ef4444" stop-opacity="0.65"/>
-              </linearGradient>
-              <clipPath id="aboveMid">
-                <rect x="0" y="0" width="${W}" height="${midY}"/>
-              </clipPath>
-              <clipPath id="belowMid">
-                <rect x="0" y="${midY}" width="${W}" height="${H - midY}"/>
-              </clipPath>
-            </defs>
-
-            <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,184,218,0.2)" stroke-width="1"/>
-            <path d="${areaD}" fill="url(#tideGreen)" clip-path="url(#aboveMid)"/>
-            <path d="${areaD}" fill="url(#tideRed)" clip-path="url(#belowMid)"/>
-            <path d="${curveD}" fill="none" stroke="#e8f1fa" stroke-width="1.8" stroke-linecap="round"/>
-
-            <line x1="${nowX.toFixed(1)}" y1="4" x2="${nowX.toFixed(1)}" y2="${H - 4}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
-            <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.5" fill="#38bdf8" stroke="#08121e" stroke-width="1.5"/>
-
-            ${labelsHtml}
-          </svg>
         </div>
       `;
     }
 
-    function buildTodayWindHtml(data, spot, nowMs) {
+    function buildTodayWindHtml(city, data, spot, nowMs) {
       if (!data?.hourly?.time?.length || !spot) return "";
-      const todayDate = (data.current?.time || data.hourly.time[0]).slice(0, 10);
+      const startMs = nowMs - 3 * 3600 * 1000;
+      const endMs = nowMs + 27 * 3600 * 1000;
+      const spanMs = endMs - startMs;
+
       const h = data.hourly;
       const pts = [];
       for (let i = 0; i < h.time.length; i++) {
-        if (!h.time[i].startsWith(todayDate)) continue;
-        const hr = Number(h.time[i].slice(11, 13));
-        if (hr < 6 || hr > 22) continue;
+        const ms = isoMs(h.time[i]);
+        if (ms < startMs - 30 * 60 * 1000 || ms > endMs + 30 * 60 * 1000) continue;
         const sp = h.wind_speed_10m[i];
         const gu = h.wind_gusts_10m[i] ?? sp;
         const dr = h.wind_direction_10m[i];
         if (sp == null || dr == null) continue;
-        pts.push({ hr, ms: isoMs(h.time[i]), sp, gu, dr });
+        pts.push({ hr: Number(h.time[i].slice(11, 13)), ms, sp, gu, dr });
       }
       if (pts.length < 2) return "";
 
@@ -936,29 +992,24 @@
       const plotH = H - topPad - botPad;
       const maxKn = Math.max(20, ...pts.map((p) => p.gu));
 
-      const xFor = (i) => (i / (pts.length - 1)) * (W - 24) + 12;
+      const xFor = (ms) => ((ms - startMs) / spanMs) * W;
       const yFor = (kn) => topPad + plotH - (kn / maxKn) * plotH;
 
       const avgPath = pts
-        .map((p, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(p.sp).toFixed(1)}`)
+        .map((p, i) => `${i === 0 ? "M" : "L"}${xFor(p.ms).toFixed(1)},${yFor(p.sp).toFixed(1)}`)
         .join(" ");
-      const avgArea = `${avgPath} L${xFor(pts.length - 1).toFixed(1)},${topPad + plotH} L${xFor(0).toFixed(1)},${topPad + plotH} Z`;
+      const avgArea = `${avgPath} L${xFor(pts[pts.length - 1].ms).toFixed(1)},${topPad + plotH} L${xFor(pts[0].ms).toFixed(1)},${topPad + plotH} Z`;
       const gustPath = pts
-        .map((p, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(p.gu).toFixed(1)}`)
+        .map((p, i) => `${i === 0 ? "M" : "L"}${xFor(p.ms).toFixed(1)},${yFor(p.gu).toFixed(1)}`)
         .join(" ");
 
-      const startMs = pts[0].ms;
-      const endMs = pts[pts.length - 1].ms;
-      let nowLine = "";
-      if (nowMs >= startMs && nowMs <= endMs) {
-        const nowX = ((nowMs - startMs) / (endMs - startMs)) * (W - 24) + 12;
-        nowLine = `<line x1="${nowX.toFixed(1)}" y1="6" x2="${nowX.toFixed(1)}" y2="${topPad + plotH}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>`;
-      }
+      const nowX = xFor(nowMs);
+      const nowLine = `<line x1="${nowX.toFixed(1)}" y1="6" x2="${nowX.toFixed(1)}" y2="${topPad + plotH}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>`;
 
       const ticksHtml = pts
         .map((p, i) => {
-          if (p.hr % 3 !== 0 && i !== 0 && i !== pts.length - 1) return "";
-          const x = xFor(i);
+          if (p.hr % 3 !== 0) return "";
+          const x = Math.min(W - 14, Math.max(14, xFor(p.ms)));
           const rot = (p.dr + 180) % 360;
           const val = convertWind(p.sp);
           return `
@@ -971,28 +1022,47 @@
         })
         .join("");
 
+      // Compact summary: current wind + peak in next 24h
+      const futurePts = pts.filter((p) => p.ms >= nowMs - 30 * 60 * 1000);
+      const peakPt = futurePts.reduce((best, p) => (p.sp > best.sp ? p : best), futurePts[0] || pts[0]);
+      const cur = data.current;
+      const uLbl = unitLabel();
+      const curText = cur?.wind_speed_10m != null
+        ? `${convertWind(cur.wind_speed_10m)} <span style="color:var(--muted)">${convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m)}</span> ${uLbl} ${degToCard(cur.wind_direction_10m)}`
+        : "";
+      const peakText = peakPt ? `Peak ${convertWind(peakPt.sp)} @ ${String(peakPt.hr).padStart(2, "0")}h` : "";
+      const summaryHtml = [curText, peakText].filter(Boolean).join(" · ");
+
+      const widgetKey = `wind:${city}`;
+      const isOpen = Boolean(openWidgets[widgetKey]);
       const windyUrl = `https://www.windy.com/${spot.lat}/${spot.lon}?wind,${spot.lat},${spot.lon},11`;
 
       return `
         <div class="tide-bar">
-          <div class="tide-bar-top">
-            <span>Today's Wind (${unitLabel()}) · <span style="color:#f59e0b;">-- Gusts</span></span>
-            <a class="windy-link" href="${windyUrl}" target="_blank" rel="noopener noreferrer">Windy ↗</a>
+          <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
+            <span class="tide-bar-title">Wind</span>
+            <span class="tide-bar-summary">${summaryHtml} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
+          </button>
+          <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
+            <div class="tide-bar-subrow">
+              <span>-3h to +27h (${uLbl}) · <span style="color:#f59e0b;">-- Gusts</span></span>
+              <a class="windy-link" href="${windyUrl}" target="_blank" rel="noopener noreferrer">Windy ↗</a>
+            </div>
+            <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Wind timeline">
+              <defs>
+                <linearGradient id="windFill-${spot.id}" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48"/>
+                  <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="${topPad + plotH}" x2="${W}" y2="${topPad + plotH}" stroke="rgba(148,184,218,0.18)" stroke-width="1"/>
+              <path d="${avgArea}" fill="url(#windFill-${spot.id})"/>
+              <path d="${gustPath}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.85"/>
+              <path d="${avgPath}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+              ${nowLine}
+              ${ticksHtml}
+            </svg>
           </div>
-          <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Today's wind graph">
-            <defs>
-              <linearGradient id="windFill-${spot.id}" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48"/>
-                <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
-              </linearGradient>
-            </defs>
-            <line x1="12" y1="${topPad + plotH}" x2="${W - 12}" y2="${topPad + plotH}" stroke="rgba(148,184,218,0.18)" stroke-width="1"/>
-            <path d="${avgArea}" fill="url(#windFill-${spot.id})"/>
-            <path d="${gustPath}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.85"/>
-            <path d="${avgPath}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
-            ${nowLine}
-            ${ticksHtml}
-          </svg>
         </div>
       `;
     }
@@ -1157,8 +1227,8 @@
               : "";
 
           const folded = Boolean(foldedCities[city]);
-          const tideHtml = city === "Christchurch" ? buildTideGraphHtml(Date.now()) : "";
-          const windHtml = buildTodayWindHtml(firstData, citySpots[0], Date.now());
+          const tideHtml = city === "Christchurch" ? buildTideGraphHtml(city, Date.now()) : "";
+          const windHtml = buildTodayWindHtml(city, firstData, citySpots[0], Date.now());
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
@@ -1191,6 +1261,14 @@
         btn.addEventListener("click", () => {
           const c = btn.dataset.city;
           foldedCities[c] = !foldedCities[c];
+          render();
+        });
+      });
+
+      container.querySelectorAll(".tide-bar-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.widget;
+          openWidgets[key] = !openWidgets[key];
           render();
         });
       });
