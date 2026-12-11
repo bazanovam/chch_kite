@@ -545,7 +545,7 @@
     let openSpotId = null;
     const foldedCities = {};
     const openWidgets = {}; // e.g. "tide:Christchurch": true, "wind:Christchurch": true
-    let tideEvents = [];
+    let tideEventsByCity = {};
     let isTestData = false;
     let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "wg:mix";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
@@ -728,11 +728,16 @@
       return h > 0 ? `${h}h ${m}m` : `${m}m`;
     }
 
-    function tideCheck(ms, rule) {
+    function getCityTides(city) {
+      return tideEventsByCity[city] || tideEventsByCity.Christchurch || [];
+    }
+
+    function tideCheck(ms, rule, city = "Christchurch") {
+      const events = getCityTides(city);
       const threeHrs = 3 * 3600 * 1000;
       const twoHrs = 2 * 3600 * 1000;
       let nextH = null, nextL = null, aroundH = null;
-      for (const ev of tideEvents) {
+      for (const ev of events) {
         if (ev.type === "H" && Math.abs(ev.ms - ms) <= twoHrs && !aroundH) aroundH = ev;
         if (ev.ms >= ms - 15 * 60 * 1000) {
           if (ev.type === "H" && !nextH) nextH = ev;
@@ -836,6 +841,8 @@
     }
 
     function getHoursLeft(spotId, curMs, tCheck) {
+      const spot = SPOTS.find((s) => s.id === spotId);
+      const city = spot?.city || "Christchurch";
       const data = forecasts[spotId];
       if (!data?.hourly) return 1;
       const r = loadRules(spotId);
@@ -848,7 +855,7 @@
         if (ms <= curMs) continue;
         const sp = h.wind_speed_10m[i];
         const dr = h.wind_direction_10m[i];
-        const tide = tideCheck(ms, r.tideRule);
+        const tide = tideCheck(ms, r.tideRule, city);
         if (sp != null && dr != null && isDaylightBySun(data, t, ms) && sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax) && tide.ok) {
           endMs = ms + 3600 * 1000;
         } else {
@@ -870,6 +877,8 @@
     }
 
     function getNext3Windows(spotId) {
+      const spot = SPOTS.find((s) => s.id === spotId);
+      const city = spot?.city || "Christchurch";
       const data = forecasts[spotId];
       if (!data?.hourly) return [];
       const r = loadRules(spotId);
@@ -885,7 +894,7 @@
         const ms = isoMs(t);
         if (ms < nowMs - 3600 * 1000) continue;
         const hr = Number(t.slice(11, 13));
-        const tide = tideCheck(ms, r.tideRule);
+        const tide = tideCheck(ms, r.tideRule, city);
         if (!isDaylightBySun(data, t, ms) || !tide.ok) continue;
 
         const isFullOn = sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax);
@@ -941,7 +950,8 @@
     }
 
     function buildTideGraphHtml(city, nowMs) {
-      if (!tideEvents || tideEvents.length < 2) {
+      const events = getCityTides(city);
+      if (!events || events.length < 2) {
         return `<div class="tide-bar"><div class="tide-bar-btn"><span class="tide-bar-title">Tide</span><span class="tide-bar-summary">Loading…</span></div></div>`;
       }
 
@@ -957,9 +967,9 @@
       const xFor = (ms) => ((ms - startMs) / spanMs) * W;
 
       function valAt(ms) {
-        for (let i = 0; i < tideEvents.length - 1; i++) {
-          const a = tideEvents[i];
-          const b = tideEvents[i + 1];
+        for (let i = 0; i < events.length - 1; i++) {
+          const a = events[i];
+          const b = events[i + 1];
           if (ms >= a.ms && ms <= b.ms) {
             const u = (ms - a.ms) / (b.ms - a.ms);
             const va = a.type === "H" ? 1 : -1;
@@ -982,9 +992,9 @@
 
       const nowX = xFor(nowMs);
       const nowY = midY - valAt(nowMs) * amp;
-      const nowTide = tideCheck(nowMs, "any");
+      const nowTide = tideCheck(nowMs, "any", city);
 
-      const nextTwo = tideEvents.filter((ev) => ev.ms >= nowMs - 10 * 60 * 1000).slice(0, 2);
+      const nextTwo = events.filter((ev) => ev.ms >= nowMs - 10 * 60 * 1000).slice(0, 2);
       const nextSummary = nextTwo
         .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "H" : "L"} ${fmtHHMM(ev.ms)}</span>`)
         .join(" · ");
@@ -993,7 +1003,7 @@
       const widgetKey = `tide:${city}`;
       const isOpen = Boolean(openWidgets[widgetKey]);
 
-      const labelsHtml = tideEvents
+      const labelsHtml = events
         .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
         .map((ev) => {
           const x = Math.min(W - 18, Math.max(18, xFor(ev.ms)));
@@ -1011,10 +1021,6 @@
             <span class="tide-bar-summary">${summaryHtml} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
-            <div class="tide-bar-subrow">
-              <span>-3h to +27h</span>
-              <span>${nowTide.incoming ? "Incoming ↑" : "Outgoing ↓"}</span>
-            </div>
             <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
               <defs>
                 <linearGradient id="tideGreen" x1="0" y1="0" x2="0" y2="1">
@@ -1146,7 +1152,6 @@
 
       const widgetKey = `wind:${city}`;
       const isOpen = Boolean(openWidgets[widgetKey]);
-      const windyUrl = `https://www.windy.com/${spot.lat}/${spot.lon}?wind,${spot.lat},${spot.lon},11`;
 
       return `
         <div class="tide-bar">
@@ -1155,10 +1160,6 @@
             <span class="tide-bar-summary">${summaryHtml} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
-            <div class="tide-bar-subrow">
-              <span>-3h to +27h (${uLbl}) · <span style="color:#f59e0b;">-- Gusts</span></span>
-              <a class="windy-link" href="${windyUrl}" target="_blank" rel="noopener noreferrer">Windy ↗</a>
-            </div>
             <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Wind timeline">
               <defs>
                 <linearGradient id="windFill-${spot.id}" gradientUnits="userSpaceOnUse" x1="0" y1="${topPad + plotH}" x2="0" y2="${topPad}">
@@ -1193,7 +1194,7 @@
       if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
         const cur = data.current;
         const curMs = isoMs(cur.time);
-        const tCheck = tideCheck(curMs, r.tideRule);
+        const tCheck = tideCheck(curMs, r.tideRule, spot.city || "Christchurch");
         const isDay = isDaylightBySun(data, cur.time, curMs);
         const isOn = isDay && cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
         const isAmber =
@@ -1340,7 +1341,7 @@
               : "";
 
           const folded = Boolean(foldedCities[city]);
-          const tideHtml = city === "Christchurch" ? buildTideGraphHtml(city, Date.now()) : "";
+          const tideHtml = buildTideGraphHtml(city, Date.now());
           const windHtml = buildTodayWindHtml(city, firstData, citySpots[0], Date.now());
 
           return `
@@ -1470,25 +1471,33 @@
         })();
 
         if (savedLinz) {
-          tideEvents = savedLinz;
+          tideEventsByCity.Christchurch = savedLinz;
+          tideEventsByCity.Auckland = savedLinz;
         } else {
-          try {
-            const tRes = await fetch("https://api.windguru.cz/v1/tides/spot/6381", {
-              headers: { Authorization: `Bearer ${getWgKey()}` }
-            });
-            if (tRes.ok) {
-              const tData = await tRes.json();
-              if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
-                tideEvents = tData.extremes.map((e) => ({
-                  ms: Date.parse(e.time),
-                  type: e.type === "high" ? "H" : "L"
-                }));
-              }
-            }
-          } catch {}
-          if (tideEvents.length === 0) {
+          const wgHeaders = { Authorization: `Bearer ${getWgKey()}` };
+          const citySpotMap = [
+            { city: "Christchurch", spotId: 6381 },
+            { city: "Auckland", spotId: 25739 }
+          ];
+          await Promise.all(
+            citySpotMap.map(async ({ city, spotId }) => {
+              try {
+                const tRes = await fetch(`https://api.windguru.cz/v1/tides/spot/${spotId}`, { headers: wgHeaders });
+                if (tRes.ok) {
+                  const tData = await tRes.json();
+                  if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
+                    tideEventsByCity[city] = tData.extremes.map((e) => ({
+                      ms: Date.parse(e.time),
+                      type: e.type === "high" ? "H" : "L"
+                    }));
+                  }
+                }
+              } catch {}
+            })
+          );
+          if (!tideEventsByCity.Christchurch?.length) {
             const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
-            tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
+            tideEventsByCity.Christchurch = loadTides(firstTime ? isoMs(firstTime) : Date.now());
           }
         }
       } finally {
