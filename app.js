@@ -15,7 +15,7 @@ const STORAGE_RULES_KEY = "chch_kite_rules_v1";
 const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v1";
 const STORAGE_WG_HIDDEN_KEY = "chch_kite_wg_hidden_v1";
 const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
-const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
+const DEFAULT_WG_KEY = "wg_4U5QnalfiDH9q6uGWzhIZGHIrXlnS6y5";
 
 function loadInitialRulesBySpot() {
   const base = {};
@@ -387,10 +387,11 @@ async function fetchForecasts(forceRefresh = false) {
         const spot = getSpot(spotId);
         if (isWg) {
           const wgModel = state.model.slice(3);
-          const res = await fetch(
-            `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`,
-            { headers: { Authorization: `Bearer ${getWgKey()}` } }
-          );
+          const isChch = (spot.city || "Christchurch") === "Christchurch";
+          const url = isChch
+            ? `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`
+            : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
+          const res = await fetch(url, { headers: { Authorization: `Bearer ${getWgKey()}` } });
           if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);
           const norm = normalizeWindguruResponse(await res.json());
           if (norm) state.forecasts[key] = norm;

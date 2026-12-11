@@ -555,14 +555,14 @@
     const STORAGE_MODEL_KEY = "chch_kite_model_v1";
     const STORAGE_UNIT_KEY = "chch_kite_unit_v1";
     const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
-    const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
+    const DEFAULT_WG_KEY = "wg_4U5QnalfiDH9q6uGWzhIZGHIrXlnS6y5";
 
     let openSpotId = null;
     const foldedCities = {};
     const openWidgets = {}; // e.g. "tide:Christchurch": true, "wind:Christchurch": true
     let tideEvents = [];
     let isTestData = false;
-    let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gfs_seamless";
+    let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "wg:gfs";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
     const forecasts = {};
 
@@ -1466,15 +1466,32 @@
         if (isWg) {
           const wgModel = currentModel.slice(3);
           const headers = { Authorization: `Bearer ${getWgKey()}` };
+          let chchCache = null;
           await Promise.all(
             SPOTS.map(async (spot) => {
-              const url = `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
-              const res = await fetch(url, { headers });
-              if (res.headers.get("X-Test-Data") === "1") isTestData = true;
-              if (res.ok) {
-                const raw = await res.json();
-                const norm = normalizeWindguruResponse(raw);
+              const isChch = (spot.city || "Christchurch") === "Christchurch";
+              if (isChch) {
+                if (!chchCache) {
+                  chchCache = (async () => {
+                    const res = await fetch(
+                      `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`,
+                      { headers }
+                    );
+                    if (res.headers.get("X-Test-Data") === "1") isTestData = true;
+                    if (!res.ok) return null;
+                    return normalizeWindguruResponse(await res.json());
+                  })();
+                }
+                const norm = await chchCache;
                 if (norm) forecasts[spot.id] = norm;
+              } else {
+                const url = `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
+                const res = await fetch(url, { headers });
+                if (res.headers.get("X-Test-Data") === "1") isTestData = true;
+                if (res.ok) {
+                  const norm = normalizeWindguruResponse(await res.json());
+                  if (norm) forecasts[spot.id] = norm;
+                }
               }
             })
           );
