@@ -460,7 +460,6 @@
           </span>
         </span>
         <span class="city-right">
-          <span id="cityStatusPill" class="status-pill">…</span>
           <span class="chev">▼</span>
         </span>
       </button>
@@ -891,23 +890,14 @@
       document.getElementById("cityHeaderBtn").setAttribute("aria-expanded", String(!cityFolded));
 
       const cityDot = document.getElementById("cityDot");
-      const cityPill = document.getElementById("cityStatusPill");
       if (totalLoaded === 0) {
         cityDot.className = "dot";
-        cityPill.className = "status-pill";
-        cityPill.textContent = "…";
       } else if (onCount > 0) {
         cityDot.className = "dot on";
-        cityPill.className = "status-pill on";
-        cityPill.textContent = `${onCount}/${totalLoaded} ON`;
       } else if (amberCount > 0) {
         cityDot.className = "dot amber";
-        cityPill.className = "status-pill amber";
-        cityPill.textContent = `${amberCount}/${totalLoaded} Close`;
       } else {
         cityDot.className = "dot skip";
-        cityPill.className = "status-pill skip";
-        cityPill.textContent = "All Skip";
       }
 
       const firstData = forecasts[SPOTS[0]?.id];
