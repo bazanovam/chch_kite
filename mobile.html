@@ -404,6 +404,14 @@
       border: 1px solid rgba(34, 197, 94, 0.25);
     }
 
+    .win-row.amber {
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .win-row.amber .win-wind {
+      color: #fbbf24;
+    }
+
     .win-when {
       font-size: 0.86rem;
       font-weight: 650;
@@ -738,8 +746,25 @@
         if (ms < nowMs - 3600 * 1000) continue;
         const hr = Number(t.slice(11, 13));
         const tide = tideCheck(ms, r.tideRule);
-        if (isDaylightBySun(data, t, ms) && sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax) && tide.ok) {
-          matching.push({ t, hr, ms, sp, gu: h.wind_gusts_10m[i] ?? sp, dr, tideLabel: tide.label });
+        if (!isDaylightBySun(data, t, ms) || !tide.ok) continue;
+
+        const isFullOn = sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax);
+        const isAmber =
+          !isFullOn &&
+          sp >= Math.max(8, r.minWind - 2) &&
+          dirOkWithMargin(dr, r.dirMin, r.dirMax, 15);
+
+        if (isFullOn || isAmber) {
+          matching.push({
+            t,
+            hr,
+            ms,
+            sp,
+            gu: h.wind_gusts_10m[i] ?? sp,
+            dr,
+            tideLabel: tide.label,
+            isFullOn
+          });
         }
       }
 
@@ -750,8 +775,16 @@
         if (prev && prev.datePart === datePart && m.hr - prev.endHr <= 1) {
           prev.endHr = m.hr;
           prev.items.push(m);
+          if (m.isFullOn) prev.hasFullOn = true;
         } else {
-          sessions.push({ datePart, startHr: m.hr, endHr: m.hr, startMs: m.ms, items: [m] });
+          sessions.push({
+            datePart,
+            startHr: m.hr,
+            endHr: m.hr,
+            startMs: m.ms,
+            hasFullOn: m.isFullOn,
+            items: [m]
+          });
         }
       }
       return sessions.slice(0, 3);
@@ -906,7 +939,8 @@
           const nextWin = windowsAll.find((w) => w.startMs > curMs);
           if (nextWin) {
             const hrsUntil = (nextWin.startMs - curMs) / 3600000;
-            subText = `Next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
+            const prefix = nextWin.hasFullOn ? "Next" : "Close";
+            subText = `${prefix} in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
           }
         }
         subLine = `<div class="spot-sub">${subText}</div>`;
@@ -929,9 +963,9 @@
               const sHr = String(w.startHr).padStart(2, "0") + ":00";
               const eHr = String(w.endHr + 1).padStart(2, "0") + ":00";
               return `
-                <div class="win-row">
+                <div class="win-row ${w.hasFullOn ? "" : "amber"}">
                   <div>
-                    <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
+                    <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}${w.hasFullOn ? "" : " · Close"}</div>
                     <div class="win-sub"><span class="arrow" style="transform: rotate(${wRot}deg)">↑</span> ${dir} · ${w.items[0].tideLabel}</div>
                   </div>
                   <div class="win-wind">${convertWind(avgKn)} <span class="gust-val">${convertWind(maxGKn)}</span> ${uLbl}</div>
