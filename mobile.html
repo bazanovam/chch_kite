@@ -1274,7 +1274,7 @@
           : r.tideRule === "3h_before_high"
           ? "3h pre-High"
           : "3h pre-High/Low";
-      const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · Sunrise–Sunset · ${tideRuleText}`;
+      const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · ${tideRuleText}`;
 
       const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
       const mapsUrl = isApple
