@@ -49,7 +49,7 @@ const state = {
   selectedSpotIds: [],
   hourlySpotId: "estuary",
   settingsSpotId: "estuary",
-  model: "gfs_seamless",
+  model: "wg:mix",
   rulesBySpot: {},
   forecasts: {}, // key `${spotId}:${model}` -> Open-Meteo JSON
   tideEvents: null,
@@ -389,7 +389,11 @@ async function fetchForecasts(forceRefresh = false) {
           const wgModel = state.model.slice(3);
           const isChch = (spot.city || "Christchurch") === "Christchurch";
           const url = isChch
-            ? `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`
+            ? wgModel === "mix"
+              ? "https://api.windguru.cz/v1/forecast/spot/6381/mix"
+              : `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`
+            : wgModel === "mix"
+            ? `https://api.windguru.cz/v1/forecast/point/mix?lat=${spot.lat}&lon=${spot.lon}`
             : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
           const res = await fetch(url, { headers: { Authorization: `Bearer ${getWgKey()}` } });
           if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);

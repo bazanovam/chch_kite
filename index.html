@@ -50,13 +50,14 @@
         <label class="spot-picker">
           <span>Model</span>
           <select id="modelSelect">
-            <option value="best_match">Best Match (Default)</option>
-            <option value="gfs_seamless">GFS (Open-Meteo)</option>
-            <option value="ecmwf_ifs025">ECMWF IFS</option>
-            <option value="icon_seamless">ICON</option>
+            <option value="wg:mix">WG Mix (Windguru API)</option>
             <option value="wg:gfs">WG GFS (Windguru API)</option>
             <option value="wg:ifs">WG IFS (Windguru API)</option>
             <option value="wg:icon">WG ICON (Windguru API)</option>
+            <option value="best_match">Best Match (Open-Meteo)</option>
+            <option value="gfs_seamless">GFS (Open-Meteo)</option>
+            <option value="ecmwf_ifs025">ECMWF IFS (Open-Meteo)</option>
+            <option value="icon_seamless">ICON (Open-Meteo)</option>
           </select>
         </label>
         <button id="refreshBtn" class="btn btn-secondary" type="button" title="Refresh Open-Meteo forecast">

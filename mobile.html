@@ -529,13 +529,14 @@
       </h1>
       <div class="actions">
         <select id="modelSelect" class="btn" aria-label="Model">
+          <option value="wg:mix">WG Mix</option>
+          <option value="wg:gfs">WG GFS</option>
+          <option value="wg:ifs">WG IFS</option>
+          <option value="wg:icon">WG ICON</option>
           <option value="gfs_seamless">GFS</option>
           <option value="best_match">Best</option>
           <option value="ecmwf_ifs025">ECMWF</option>
           <option value="icon_seamless">ICON</option>
-          <option value="wg:gfs">WG GFS</option>
-          <option value="wg:ifs">WG IFS</option>
-          <option value="wg:icon">WG ICON</option>
         </select>
         <select id="unitSelect" class="btn" aria-label="Wind unit">
           <option value="kn">kn</option>
@@ -562,7 +563,7 @@
     const openWidgets = {}; // e.g. "tide:Christchurch": true, "wind:Christchurch": true
     let tideEvents = [];
     let isTestData = false;
-    let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "wg:gfs";
+    let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "wg:mix";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
     const forecasts = {};
 
@@ -1473,10 +1474,11 @@
               if (isChch) {
                 if (!chchCache) {
                   chchCache = (async () => {
-                    const res = await fetch(
-                      `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`,
-                      { headers }
-                    );
+                    const url =
+                      wgModel === "mix"
+                        ? "https://api.windguru.cz/v1/forecast/spot/6381/mix"
+                        : `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`;
+                    const res = await fetch(url, { headers });
                     if (res.headers.get("X-Test-Data") === "1") isTestData = true;
                     if (!res.ok) return null;
                     return normalizeWindguruResponse(await res.json());
@@ -1485,7 +1487,10 @@
                 const norm = await chchCache;
                 if (norm) forecasts[spot.id] = norm;
               } else {
-                const url = `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
+                const url =
+                  wgModel === "mix"
+                    ? `https://api.windguru.cz/v1/forecast/point/mix?lat=${spot.lat}&lon=${spot.lon}`
+                    : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
                 const res = await fetch(url, { headers });
                 if (res.headers.get("X-Test-Data") === "1") isTestData = true;
                 if (res.ok) {
