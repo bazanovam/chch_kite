@@ -98,15 +98,25 @@
       min-width: 0;
     }
 
+    .city-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .city-title {
-      font-size: 1rem;
-      font-weight: 700;
+      font-size: 1.05rem;
+      font-weight: 750;
     }
 
     .city-weather {
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-top: 2px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .city-right {
@@ -268,9 +278,17 @@
       gap: 5px;
     }
 
+    .avg-val {
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1;
+    }
+
     .gust-val {
       color: var(--muted);
       font-weight: 500;
+      font-size: 0.84rem;
     }
 
     .unit-lbl {
@@ -395,9 +413,9 @@
       <button id="cityHeaderBtn" class="city-row" type="button" aria-expanded="true">
         <span class="city-left">
           <span id="cityDot" class="dot"></span>
-          <span>
+          <span class="city-title-row">
             <span class="city-title">Christchurch</span>
-            <div id="cityWeather" class="city-weather">Loading weather…</div>
+            <span id="cityWeather" class="city-weather">…</span>
           </span>
         </span>
         <span class="city-right">
@@ -445,25 +463,19 @@
       return "kn";
     }
 
-    function weatherText(code, temp) {
+    function weatherIconTemp(code, temp) {
       const tStr = temp != null ? `${Math.round(temp)}°C` : "";
-      const map = {
-        0: "☀️ Clear",
-        1: "🌤️ Mostly clear",
-        2: "⛅ Partly cloudy",
-        3: "☁️ Overcast",
-        45: "🌫️ Fog",
-        48: "🌫️ Fog",
-        51: "🌦️ Light drizzle",
-        53: "🌦️ Drizzle",
-        61: "🌧️ Light rain",
-        63: "🌧️ Rain",
-        65: "🌧️ Heavy rain",
-        80: "🌦️ Showers",
-        95: "⛈️ Storm"
-      };
-      const desc = map[code] || "🌤️ Fair";
-      return tStr ? `${desc} · ${tStr}` : desc;
+      let icon = "🌤️";
+      if (code === 0) icon = "☀️";
+      else if (code === 1) icon = "🌤️";
+      else if (code === 2) icon = "⛅";
+      else if (code === 3) icon = "☁️";
+      else if (code === 45 || code === 48) icon = "🌫️";
+      else if (code >= 51 && code <= 67) icon = "🌧️";
+      else if (code >= 71 && code <= 77) icon = "❄️";
+      else if (code >= 80 && code <= 82) icon = "🌦️";
+      else if (code >= 95) icon = "⛈️";
+      return `${icon} ${tStr}`.trim();
     }
 
     function loadRules(spotId) {
@@ -772,8 +784,8 @@
 
       const firstCur = forecasts[SPOTS[0]?.id]?.current;
       document.getElementById("cityWeather").textContent = firstCur
-        ? weatherText(firstCur.weather_code, firstCur.temperature_2m)
-        : "Loading weather…";
+        ? weatherIconTemp(firstCur.weather_code, firstCur.temperature_2m)
+        : "…";
 
       renderTideGraph(Date.now());
     }
@@ -802,12 +814,8 @@
           dotClass = isOn ? "on" : "skip";
           const avgStr = convertWind(cur.wind_speed_10m);
           const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
-          const trend = getWindTrend(data, curMs, cur.wind_speed_10m);
-          const tideArrow = spot.id === "ellesmere"
-            ? ""
-            : ` · <span style="color:${tCheck.incoming ? "#38bdf8" : "#f59e0b"}" title="${tCheck.incoming ? "Incoming tide" : "Outgoing tide"}">${tCheck.incoming ? "↑" : "↓"}</span>`;
 
-          nowHtml = `<strong>${avgStr}</strong>${trend} <span class="gust-val">${gustStr}</span> <span class="unit-lbl">${uLbl}</span> · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}${tideArrow}`;
+          nowHtml = `<strong class="avg-val">${avgStr}</strong> <span class="gust-val">${gustStr}</span> <span class="unit-lbl">${uLbl}</span> · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
           const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
           subLine = `<div class="spot-sub">${subText}</div>`;
         }
