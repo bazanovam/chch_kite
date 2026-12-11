@@ -1252,9 +1252,15 @@
                 <div class="win-row ${w.hasFullOn ? "" : "amber"}">
                   <div>
                     <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}${w.hasFullOn ? "" : " · Close"}</div>
-                    <div class="win-sub"><span class="arrow" style="transform: rotate(${wRot}deg)">↑</span> ${dir} · ${w.items[0].tideLabel}</div>
+                    <div class="win-sub">${w.items[0].tideLabel}</div>
                   </div>
-                  <div class="win-wind">${convertWind(avgKn)} <span class="gust-val">${convertWind(maxGKn)}</span> ${uLbl}</div>
+                  <div class="spot-now">
+                    <span class="spot-now-top">
+                      <span><strong class="avg-val">${convertWind(avgKn)}</strong> <span class="unit-lbl">${uLbl}</span></span>
+                      <span style="display:inline-flex;align-items:center;gap:6px;">${dir}<span class="arrow" style="transform: rotate(${wRot}deg)">↑</span></span>
+                    </span>
+                    <span class="gust-val">G <strong>${convertWind(maxGKn)}</strong> ${uLbl}</span>
+                  </div>
                 </div>
               `;
             })
