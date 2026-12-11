@@ -387,7 +387,7 @@ async function fetchForecasts(forceRefresh = false) {
         const spot = getSpot(spotId);
         if (isWg) {
           const wgModel = state.model.slice(3);
-          const wgId = spot.wgSpotId || ((spot.city || "Christchurch") === "Christchurch" ? 6381 : null);
+          const wgId = spot.wgSpotId || ((spot.city || "Christchurch") === "Christchurch" && !spot.wgUsePoint ? 6381 : null);
           const url = wgId
             ? wgModel === "mix"
               ? `https://api.windguru.cz/v1/forecast/spot/${wgId}/mix`

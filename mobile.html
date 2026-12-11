@@ -1417,7 +1417,7 @@
           let chchCache = null;
           await Promise.all(
             SPOTS.map(async (spot) => {
-              const isChch = (spot.city || "Christchurch") === "Christchurch";
+              const isChch = (spot.city || "Christchurch") === "Christchurch" && !spot.wgUsePoint;
               if (isChch) {
                 if (!chchCache) {
                   chchCache = (async () => {

@@ -93,6 +93,7 @@
     "id": "ellesmere",
     "city": "Christchurch",
     "name": "Lake Ellesmere",
+    "wgUsePoint": true,
     "lat": -43.78,
     "lon": 172.45,
     "notes": "Lakeside Domain / Timber Yard Point (via Leeston). Shallow flatwater lake with no tide — accelerates wind (E, NE, S, or SW). Muddy bottom (bring booties), no rescue service (kite with a buddy).",
