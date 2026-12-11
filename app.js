@@ -15,7 +15,7 @@ const STORAGE_RULES_KEY = "chch_kite_rules_v1";
 const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v1";
 const STORAGE_WG_HIDDEN_KEY = "chch_kite_wg_hidden_v1";
 const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
-const DEFAULT_WG_KEY = "wg_4U5QnalfiDH9q6uGWzhIZGHIrXlnS6y5";
+const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
 
 function loadInitialRulesBySpot() {
   const base = {};
