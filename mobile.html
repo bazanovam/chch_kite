@@ -455,11 +455,11 @@
       padding: 9px 11px;
       border-radius: 10px;
       background: rgba(8, 18, 30, 0.55);
-      border: 1px solid rgba(34, 197, 94, 0.25);
+      border: 2px solid rgba(34, 197, 94, 0.72);
     }
 
     .win-row.amber {
-      border-color: rgba(245, 158, 11, 0.35);
+      border-color: rgba(245, 158, 11, 0.72);
     }
 
     .win-row.amber .win-wind {
@@ -618,6 +618,15 @@
       if (currentUnit === "ms") return (kn * 0.514444).toFixed(1);
       if (currentUnit === "kmh") return Math.round(kn * 1.852).toString();
       return Math.round(kn).toString();
+    }
+
+    function wgWindColor(kn) {
+      if (kn < 10) return "#38bdf8";
+      if (kn < 15) return "#22c55e";
+      if (kn < 20) return "#eab308";
+      if (kn < 25) return "#f97316";
+      if (kn < 30) return "#ef4444";
+      return "#d946ef";
     }
 
     function unitLabel() {
@@ -1083,15 +1092,6 @@
       const xFor = (ms) => ((ms - startMs) / spanMs) * W;
       const yFor = (kn) => topPad + plotH - (kn / maxKn) * plotH;
 
-      function wgWindColor(kn) {
-        if (kn < 10) return "#38bdf8";
-        if (kn < 15) return "#22c55e";
-        if (kn < 20) return "#eab308";
-        if (kn < 25) return "#f97316";
-        if (kn < 30) return "#ef4444";
-        return "#d946ef";
-      }
-
       const gradStops = [
         { kn: 0, color: "#38bdf8" },
         { kn: 10, color: "#22d3ee" },
@@ -1206,15 +1206,17 @@
         status = isOn ? "on" : isAmber ? "amber" : "skip";
         const rot = (cur.wind_direction_10m + 180) % 360;
         dotClass = status;
-        const avgStr = convertWind(cur.wind_speed_10m);
-        const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
+        const avgKn = cur.wind_speed_10m;
+        const gustKn = cur.wind_gusts_10m ?? avgKn;
+        const avgStr = convertWind(avgKn);
+        const gustStr = convertWind(gustKn);
 
         nowHtml = `
           <span class="spot-now-top">
-            <span><strong class="avg-val">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
+            <span><strong class="avg-val" style="color:${wgWindColor(avgKn)}">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
             <span style="display:inline-flex;align-items:center;gap:6px;">${degToCard(cur.wind_direction_10m)}<span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
           </span>
-          <span class="gust-val">G <strong>${gustStr}</strong> ${uLbl}</span>
+          <span class="gust-val">G <strong style="color:${wgWindColor(gustKn)}">${gustStr}</strong> ${uLbl}</span>
         `;
 
         let subText = "No window in 10d";
@@ -1256,10 +1258,10 @@
                   </div>
                   <div class="spot-now">
                     <span class="spot-now-top">
-                      <span><strong class="avg-val">${convertWind(avgKn)}</strong> <span class="unit-lbl">${uLbl}</span></span>
+                      <span><strong class="avg-val" style="color:${wgWindColor(avgKn)}">${convertWind(avgKn)}</strong> <span class="unit-lbl">${uLbl}</span></span>
                       <span style="display:inline-flex;align-items:center;gap:6px;">${dir}<span class="arrow" style="transform: rotate(${wRot}deg)">↑</span></span>
                     </span>
-                    <span class="gust-val">G <strong>${convertWind(maxGKn)}</strong> ${uLbl}</span>
+                    <span class="gust-val">G <strong style="color:${wgWindColor(maxGKn)}">${convertWind(maxGKn)}</strong> ${uLbl}</span>
                   </div>
                 </div>
               `;
