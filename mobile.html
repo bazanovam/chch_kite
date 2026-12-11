@@ -1193,46 +1193,50 @@
       `;
     }
 
-    function buildWindguruWidgetHtml(city) {
-      if (city !== "Christchurch") return "";
+    function buildWindguruWidgetHtml(city, spot) {
+      const wgId = spot?.wgSpotId || (city === "Christchurch" ? 6381 : null);
+      if (!wgId) return "";
       const widgetKey = `windguru:${city}`;
       const isOpen = Boolean(openWidgets[widgetKey]);
       return `
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
             <span class="tide-bar-title">Windguru Forecast</span>
-            <span class="tide-bar-summary">Spot 6381 · Tap to ${isOpen ? "hide" : "show"} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
+            <span class="tide-bar-summary">Spot ${wgId} · Tap to ${isOpen ? "hide" : "show"} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
-            <div id="wgMount-${city}" class="wg-mobile-wrap"></div>
+            <div id="wgMount-${city}" class="wg-mobile-wrap" data-wg-id="${wgId}"></div>
           </div>
         </div>
       `;
     }
 
     function mountOpenWindguruWidgets() {
-      const mount = document.getElementById("wgMount-Christchurch");
-      if (!mount || !openWidgets["windguru:Christchurch"]) return;
-      const uid = "wg_fwdg_6381_mob";
-      const placeholder = document.createElement("script");
-      placeholder.id = uid;
-      mount.appendChild(placeholder);
-      const args = [
-        "s=6381",
-        "m=100",
-        "mw=48",
-        `uid=${uid}`,
-        "wj=knots",
-        "tj=c",
-        "waj=m",
-        "fhours=240",
-        "vt=forecasts",
-        "lng=en",
-        "p=WINDSPD,GUST,SMER,HTSGW,PERPW,DIRPW,TMP,CDC,APCP1s"
-      ];
-      const loader = document.createElement("script");
-      loader.src = "https://www.windguru.cz/js/widget.php?" + args.join("&");
-      mount.appendChild(loader);
+      document.querySelectorAll("[id^='wgMount-']").forEach((mount) => {
+        const city = mount.id.replace("wgMount-", "");
+        if (!openWidgets[`windguru:${city}`]) return;
+        const wgId = mount.dataset.wgId || "6381";
+        const uid = `wg_fwdg_${wgId}_mob`;
+        const placeholder = document.createElement("script");
+        placeholder.id = uid;
+        mount.appendChild(placeholder);
+        const args = [
+          `s=${wgId}`,
+          "m=100",
+          "mw=48",
+          `uid=${uid}`,
+          "wj=knots",
+          "tj=c",
+          "waj=m",
+          "fhours=240",
+          "vt=forecasts",
+          "lng=en",
+          "p=WINDSPD,GUST,SMER,HTSGW,PERPW,DIRPW,TMP,CDC,APCP1s"
+        ];
+        const loader = document.createElement("script");
+        loader.src = "https://www.windguru.cz/js/widget.php?" + args.join("&");
+        mount.appendChild(loader);
+      });
     }
 
     function renderSpotCard(spot) {
@@ -1398,7 +1402,7 @@
           const tideHtml = city === "Christchurch" ? buildTideGraphHtml(city, Date.now()) : "";
           const windHtml = buildTodayWindHtml(city, firstData, citySpots[0], Date.now());
           const windyHtml = buildWindyWidgetHtml(city, citySpots[0]);
-          const wgHtml = buildWindguruWidgetHtml(city);
+          const wgHtml = buildWindguruWidgetHtml(city, citySpots[0]);
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
@@ -1487,10 +1491,14 @@
                 const norm = await chchCache;
                 if (norm) forecasts[spot.id] = norm;
               } else {
-                const url =
-                  wgModel === "mix"
-                    ? `https://api.windguru.cz/v1/forecast/point/mix?lat=${spot.lat}&lon=${spot.lon}`
-                    : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
+                const wgId = spot.wgSpotId;
+                const url = wgId
+                  ? wgModel === "mix"
+                    ? `https://api.windguru.cz/v1/forecast/spot/${wgId}/mix`
+                    : `https://api.windguru.cz/v1/forecast/spot/${wgId}?models=${encodeURIComponent(wgModel)}`
+                  : wgModel === "mix"
+                  ? `https://api.windguru.cz/v1/forecast/point/mix?lat=${spot.lat}&lon=${spot.lon}`
+                  : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
                 const res = await fetch(url, { headers });
                 if (res.headers.get("X-Test-Data") === "1") isTestData = true;
                 if (res.ok) {
