@@ -162,48 +162,26 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 9px 12px;
+      padding: 8px 10px 6px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 0.78rem;
+      flex-direction: column;
+      gap: 4px;
     }
 
-    .tide-bar-label {
+    .tide-bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
       color: var(--muted);
       font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      padding: 0 2px;
     }
 
-    .tide-chips {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .tide-chip {
-      padding: 2px 8px;
-      border-radius: 7px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      font-size: 0.76rem;
-    }
-
-    .tide-chip.high {
-      background: rgba(56, 189, 248, 0.18);
-      color: #7dd3fc;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
-    .tide-chip.low {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fcd34d;
-      border: 1px solid rgba(245, 158, 11, 0.32);
+    .tide-svg {
+      width: 100%;
+      height: 76px;
+      display: block;
     }
 
     .spot-list {
@@ -430,8 +408,11 @@
 
       <div class="city-body">
         <div id="tideBar" class="tide-bar">
-          <span class="tide-bar-label">Tide</span>
-          <div id="tideChips" class="tide-chips"><span class="empty">Loading…</span></div>
+          <div class="tide-bar-top">
+            <span>Tide</span>
+            <span id="tideNowLabel">Now</span>
+          </div>
+          <div id="tideGraphWrap"></div>
         </div>
         <div id="spotList" class="spot-list"></div>
       </div>
@@ -676,6 +657,98 @@
       });
     }
 
+    function renderTideGraph(nowMs) {
+      const wrap = document.getElementById("tideGraphWrap");
+      if (!tideEvents || tideEvents.length < 2) {
+        wrap.innerHTML = `<div class="empty">Loading tide graph…</div>`;
+        return;
+      }
+
+      const startMs = nowMs - 3 * 3600 * 1000;
+      const endMs = nowMs + 27 * 3600 * 1000;
+      const spanMs = endMs - startMs;
+
+      const W = 440;
+      const H = 84;
+      const midY = 42;
+      const amp = 22;
+
+      const xFor = (ms) => ((ms - startMs) / spanMs) * W;
+
+      function valAt(ms) {
+        for (let i = 0; i < tideEvents.length - 1; i++) {
+          const a = tideEvents[i];
+          const b = tideEvents[i + 1];
+          if (ms >= a.ms && ms <= b.ms) {
+            const u = (ms - a.ms) / (b.ms - a.ms);
+            const va = a.type === "H" ? 1 : -1;
+            const vb = b.type === "H" ? 1 : -1;
+            return va + (vb - va) * ((1 - Math.cos(Math.PI * u)) / 2);
+          }
+        }
+        return 0;
+      }
+
+      const steps = 120;
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const ms = startMs + (spanMs * i) / steps;
+        const x = xFor(ms);
+        const y = midY - valAt(ms) * amp;
+        pts.push({ x, y });
+      }
+
+      const curveD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const areaD = `${curveD} L${W},${midY} L0,${midY} Z`;
+
+      const nowX = xFor(nowMs);
+      const nowY = midY - valAt(nowMs) * amp;
+      const nowTide = tideCheck(nowMs, "any");
+      document.getElementById("tideNowLabel").textContent = nowTide.incoming ? "Incoming ↑" : "Outgoing ↓";
+
+      const labelsHtml = tideEvents
+        .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
+        .map((ev) => {
+          const x = Math.min(W - 18, Math.max(18, xFor(ev.ms)));
+          const isH = ev.type === "H";
+          const y = isH ? midY - amp - 6 : midY + amp + 14;
+          const color = isH ? "#86efac" : "#fca5a5";
+          return `<text x="${x.toFixed(1)}" y="${y}" text-anchor="middle" fill="${color}" font-size="11" font-weight="700" font-family="-apple-system, sans-serif">${fmtHHMM(ev.ms)}</text>`;
+        })
+        .join("");
+
+      wrap.innerHTML = `
+        <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
+          <defs>
+            <linearGradient id="tideGreen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
+              <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
+            </linearGradient>
+            <linearGradient id="tideRed" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06"/>
+              <stop offset="100%" stop-color="#ef4444" stop-opacity="0.65"/>
+            </linearGradient>
+            <clipPath id="aboveMid">
+              <rect x="0" y="0" width="${W}" height="${midY}"/>
+            </clipPath>
+            <clipPath id="belowMid">
+              <rect x="0" y="${midY}" width="${W}" height="${H - midY}"/>
+            </clipPath>
+          </defs>
+
+          <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,184,218,0.2)" stroke-width="1"/>
+          <path d="${areaD}" fill="url(#tideGreen)" clip-path="url(#aboveMid)"/>
+          <path d="${areaD}" fill="url(#tideRed)" clip-path="url(#belowMid)"/>
+          <path d="${curveD}" fill="none" stroke="#e8f1fa" stroke-width="1.8" stroke-linecap="round"/>
+
+          <line x1="${nowX.toFixed(1)}" y1="4" x2="${nowX.toFixed(1)}" y2="${H - 4}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.5" fill="#38bdf8" stroke="#08121e" stroke-width="1.5"/>
+
+          ${labelsHtml}
+        </svg>
+      `;
+    }
+
     function renderCityAndTideBar(onCount, totalLoaded) {
       const cityGroup = document.getElementById("cityGroup");
       cityGroup.classList.toggle("folded", cityFolded);
@@ -702,21 +775,7 @@
         ? weatherText(firstCur.weather_code, firstCur.temperature_2m)
         : "Loading weather…";
 
-      // Tide line: upcoming 4 High/Low events from now
-      const nowMs = Date.now();
-      const upcoming = tideEvents.filter((ev) => ev.ms >= nowMs - 15 * 60 * 1000).slice(0, 4);
-      const tideChips = document.getElementById("tideChips");
-      if (upcoming.length === 0) {
-        tideChips.innerHTML = `<span class="empty">—</span>`;
-      } else {
-        tideChips.innerHTML = upcoming
-          .map((ev) => {
-            const cls = ev.type === "H" ? "high" : "low";
-            const lbl = ev.type === "H" ? "High" : "Low";
-            return `<span class="tide-chip ${cls}">${lbl} ${fmtHHMM(ev.ms)}</span>`;
-          })
-          .join("");
-      }
+      renderTideGraph(Date.now());
     }
 
     function render() {
