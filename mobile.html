@@ -17,6 +17,7 @@
       --green: #22c55e;
       --red: #ef4444;
       --accent: #38bdf8;
+      --amber: #f59e0b;
     }
 
     * { box-sizing: border-box; }
@@ -32,52 +33,183 @@
     .wrap {
       max-width: 480px;
       margin: 0 auto;
-      padding: 16px 14px 32px;
+      padding: 14px 12px 32px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 2px 2px 6px;
+      padding: 2px 2px 4px;
     }
 
     h1 {
       margin: 0;
       font-size: 1.15rem;
-      font-weight: 700;
+      font-weight: 750;
       letter-spacing: -0.02em;
     }
 
     .actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .btn {
+    select.btn {
       border: 1px solid var(--border);
       background: var(--card);
       color: var(--text);
       border-radius: 10px;
-      padding: 7px 11px;
-      font-size: 0.82rem;
+      padding: 6px 8px;
+      font-size: 0.8rem;
       font-weight: 600;
-      text-decoration: none;
       cursor: pointer;
     }
 
-    select.btn {
-      padding: 6px 8px;
+    .city-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .city-row {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #13253a 0%, #0f1d2d 100%);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .city-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .city-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .city-weather {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .city-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+    }
+
+    .status-pill.on {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.35);
+    }
+
+    .status-pill.skip {
+      background: rgba(239, 68, 68, 0.14);
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.3);
+    }
+
+    .chev {
+      font-size: 0.75rem;
+      color: var(--muted);
+      transition: transform 0.15s ease;
+    }
+
+    .city-group.folded .chev {
+      transform: rotate(-90deg);
+    }
+
+    .city-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .city-group.folded .city-body {
+      display: none;
+    }
+
+    .tide-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+    }
+
+    .tide-bar-label {
+      color: var(--muted);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tide-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tide-chip {
+      padding: 2px 8px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.76rem;
+    }
+
+    .tide-chip.high {
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .tide-chip.low {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.32);
     }
 
     .spot-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
     .spot-item {
@@ -95,15 +227,15 @@
 
     .spot-btn {
       width: 100%;
-      min-height: 66px;
+      min-height: 64px;
       border: none;
       background: transparent;
       color: inherit;
-      padding: 13px 14px;
+      padding: 12px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       cursor: pointer;
       text-align: left;
     }
@@ -111,13 +243,13 @@
     .spot-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
       min-width: 0;
     }
 
     .dot {
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
       flex-shrink: 0;
       background: var(--muted);
@@ -125,41 +257,52 @@
 
     .dot.on {
       background: var(--green);
-      box-shadow: 0 0 12px rgba(34, 197, 94, 0.65);
+      box-shadow: 0 0 11px rgba(34, 197, 94, 0.65);
     }
 
     .dot.skip {
       background: var(--red);
-      box-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+      box-shadow: 0 0 9px rgba(239, 68, 68, 0.45);
     }
 
     .spot-name {
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 650;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-
-    .spot-now {
-      font-size: 0.84rem;
-      color: var(--muted);
-      flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      display: block;
     }
 
     .spot-sub {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       color: var(--muted);
       margin-top: 2px;
     }
 
+    .spot-now {
+      font-size: 0.85rem;
+      color: var(--text);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .gust-val {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .unit-lbl {
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
     .arrow {
       display: inline-block;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       line-height: 1;
     }
 
@@ -175,22 +318,13 @@
       display: none;
     }
 
-    .windows-title {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin-bottom: 2px;
-    }
-
     .cond-box {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--accent);
       background: rgba(56, 189, 248, 0.08);
       border: 1px solid rgba(56, 189, 248, 0.2);
       border-radius: 9px;
       padding: 7px 10px;
-      margin-bottom: 4px;
     }
 
     .panel-top-row {
@@ -199,6 +333,13 @@
       align-items: center;
       gap: 8px;
       margin-top: 2px;
+    }
+
+    .windows-title {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
     }
 
     .dir-btn {
@@ -210,7 +351,7 @@
       background: rgba(56, 189, 248, 0.14);
       border: 1px solid rgba(56, 189, 248, 0.35);
       color: var(--text);
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 650;
       text-decoration: none;
       flex-shrink: 0;
@@ -228,19 +369,19 @@
     }
 
     .win-when {
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 650;
     }
 
     .win-sub {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--muted);
       margin-top: 2px;
     }
 
     .win-wind {
       text-align: right;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 700;
       color: #4ade80;
       flex-shrink: 0;
@@ -264,25 +405,85 @@
           <option value="ecmwf_ifs025">ECMWF</option>
           <option value="icon_seamless">ICON</option>
         </select>
-        <button id="refreshBtn" class="btn" type="button">↻</button>
-        <a href="index.html?full=1" class="btn">Full</a>
+        <select id="unitSelect" class="btn" aria-label="Wind unit">
+          <option value="kn">kn</option>
+          <option value="ms">m/s</option>
+          <option value="kmh">km/h</option>
+        </select>
       </div>
     </header>
 
-    <div id="spotList" class="spot-list"></div>
+    <section id="cityGroup" class="city-group">
+      <button id="cityHeaderBtn" class="city-row" type="button" aria-expanded="true">
+        <span class="city-left">
+          <span id="cityDot" class="dot"></span>
+          <span>
+            <span class="city-title">Christchurch</span>
+            <div id="cityWeather" class="city-weather">Loading weather…</div>
+          </span>
+        </span>
+        <span class="city-right">
+          <span id="cityStatusPill" class="status-pill">…</span>
+          <span class="chev">▼</span>
+        </span>
+      </button>
+
+      <div class="city-body">
+        <div id="tideBar" class="tide-bar">
+          <span class="tide-bar-label">Tide</span>
+          <div id="tideChips" class="tide-chips"><span class="empty">Loading…</span></div>
+        </div>
+        <div id="spotList" class="spot-list"></div>
+      </div>
+    </section>
   </div>
 
   <script>
     let SPOTS = [];
-
     const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
     const STORAGE_RULES_KEY = "chch_kite_rules_v1";
     const STORAGE_MODEL_KEY = "chch_kite_model_v1";
+    const STORAGE_UNIT_KEY = "chch_kite_unit_v1";
 
     let openSpotId = null;
+    let cityFolded = false;
     let tideEvents = [];
     let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gfs_seamless";
+    let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
     const forecasts = {};
+
+    function convertWind(kn) {
+      if (currentUnit === "ms") return (kn * 0.514444).toFixed(1);
+      if (currentUnit === "kmh") return Math.round(kn * 1.852).toString();
+      return Math.round(kn).toString();
+    }
+
+    function unitLabel() {
+      if (currentUnit === "ms") return "m/s";
+      if (currentUnit === "kmh") return "km/h";
+      return "kn";
+    }
+
+    function weatherText(code, temp) {
+      const tStr = temp != null ? `${Math.round(temp)}°C` : "";
+      const map = {
+        0: "☀️ Clear",
+        1: "🌤️ Mostly clear",
+        2: "⛅ Partly cloudy",
+        3: "☁️ Overcast",
+        45: "🌫️ Fog",
+        48: "🌫️ Fog",
+        51: "🌦️ Light drizzle",
+        53: "🌦️ Drizzle",
+        61: "🌧️ Light rain",
+        63: "🌧️ Rain",
+        65: "🌧️ Heavy rain",
+        80: "🌦️ Showers",
+        95: "⛈️ Storm"
+      };
+      const desc = map[code] || "🌤️ Fair";
+      return tStr ? `${desc} · ${tStr}` : desc;
+    }
 
     function loadRules(spotId) {
       const base = SPOTS.find((s) => s.id === spotId).defaults;
@@ -370,7 +571,7 @@
       if (rule === "3h_before_high_or_low") {
         ok = Boolean(preH || preL);
         if (ok) {
-          const target = preH && (!preL || nextH.ms <= nextL.ms) ? nextH : nextL;
+          const target = preH && (!preL || nextH.ms <= nextLowMs(nextL)) ? nextH : nextL;
           countdown = `Tide: ${fmtDuration(target.ms - ms)} left`;
         } else if (nextH || nextL) {
           const nextEv = !nextL || (nextH && nextH.ms < nextL.ms) ? nextH : nextL;
@@ -389,6 +590,10 @@
       return { ok, label, countdown, incoming };
     }
 
+    function nextLowMs(ev) {
+      return ev ? ev.ms : Infinity;
+    }
+
     function sunCheck(data, nowMs, rules) {
       const sunrises = data?.daily?.sunrise;
       const sunsets = data?.daily?.sunset;
@@ -399,12 +604,8 @@
         const srMs = isoMs(sunrises[i]);
         const ssMs = isoMs(sunsets[i]);
         const openMs = Math.max(srMs, isoMs(`${sunrises[i].slice(0, 10)}T${String(rules.hourStart).padStart(2, "0")}:00`));
-        if (nowMs < openMs) {
-          return `Opens in ${fmtDuration(openMs - nowMs)}`;
-        }
-        if (nowMs <= ssMs) {
-          return `Sunset (${fmtHHMM(ssMs)}): ${fmtDuration(ssMs - nowMs)} left`;
-        }
+        if (nowMs < openMs) return `Opens in ${fmtDuration(openMs - nowMs)}`;
+        if (nowMs <= ssMs) return `Sunset (${fmtHHMM(ssMs)}): ${fmtDuration(ssMs - nowMs)} left`;
       }
       return "After sunset";
     }
@@ -475,8 +676,55 @@
       });
     }
 
+    function renderCityAndTideBar(onCount, totalLoaded) {
+      const cityGroup = document.getElementById("cityGroup");
+      cityGroup.classList.toggle("folded", cityFolded);
+      document.getElementById("cityHeaderBtn").setAttribute("aria-expanded", String(!cityFolded));
+
+      const cityDot = document.getElementById("cityDot");
+      const cityPill = document.getElementById("cityStatusPill");
+      if (totalLoaded === 0) {
+        cityDot.className = "dot";
+        cityPill.className = "status-pill";
+        cityPill.textContent = "…";
+      } else if (onCount > 0) {
+        cityDot.className = "dot on";
+        cityPill.className = "status-pill on";
+        cityPill.textContent = `${onCount}/${totalLoaded} ON`;
+      } else {
+        cityDot.className = "dot skip";
+        cityPill.className = "status-pill skip";
+        cityPill.textContent = "All Skip";
+      }
+
+      const firstCur = forecasts[SPOTS[0]?.id]?.current;
+      document.getElementById("cityWeather").textContent = firstCur
+        ? weatherText(firstCur.weather_code, firstCur.temperature_2m)
+        : "Loading weather…";
+
+      // Tide line: upcoming 4 High/Low events from now
+      const nowMs = Date.now();
+      const upcoming = tideEvents.filter((ev) => ev.ms >= nowMs - 15 * 60 * 1000).slice(0, 4);
+      const tideChips = document.getElementById("tideChips");
+      if (upcoming.length === 0) {
+        tideChips.innerHTML = `<span class="empty">—</span>`;
+      } else {
+        tideChips.innerHTML = upcoming
+          .map((ev) => {
+            const cls = ev.type === "H" ? "high" : "low";
+            const lbl = ev.type === "H" ? "High" : "Low";
+            return `<span class="tide-chip ${cls}">${lbl} ${fmtHHMM(ev.ms)}</span>`;
+          })
+          .join("");
+      }
+    }
+
     function render() {
       const list = document.getElementById("spotList");
+      const uLbl = unitLabel();
+      let onCount = 0;
+      let totalLoaded = 0;
+
       list.innerHTML = SPOTS.map((spot) => {
         const data = forecasts[spot.id];
         const r = loadRules(spot.id);
@@ -485,18 +733,22 @@
         let subLine = `<div class="spot-sub">Loading…</div>`;
 
         if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
+          totalLoaded++;
           const cur = data.current;
           const curMs = isoMs(cur.time);
           const tCheck = tideCheck(curMs, r.tideRule);
           const isOn = cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
+          if (isOn) onCount++;
           const rot = (cur.wind_direction_10m + 180) % 360;
           dotClass = isOn ? "on" : "skip";
+          const avgStr = convertWind(cur.wind_speed_10m);
+          const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
+          const trend = getWindTrend(data, curMs, cur.wind_speed_10m);
           const tideArrow = spot.id === "ellesmere"
             ? ""
             : ` · <span style="color:${tCheck.incoming ? "#38bdf8" : "#f59e0b"}" title="${tCheck.incoming ? "Incoming tide" : "Outgoing tide"}">${tCheck.incoming ? "↑" : "↓"}</span>`;
-          const gust = (cur.wind_gusts_10m ?? cur.wind_speed_10m).toFixed(0);
-          const trend = getWindTrend(data, curMs, cur.wind_speed_10m);
-          nowHtml = `${cur.wind_speed_10m.toFixed(0)}${trend} (${gust}) kn · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}${tideArrow}`;
+
+          nowHtml = `<strong>${avgStr}</strong>${trend} <span class="gust-val">${gustStr}</span> <span class="unit-lbl">${uLbl}</span> · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}${tideArrow}`;
           const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
           subLine = `<div class="spot-sub">${subText}</div>`;
         }
@@ -510,8 +762,8 @@
           ? `<div class="empty">No matching windows in the next 10 days.</div>`
           : windows
               .map((w) => {
-                const avg = (w.items.reduce((a, b) => a + b.sp, 0) / w.items.length).toFixed(0);
-                const maxG = Math.max(...w.items.map((x) => x.gu)).toFixed(0);
+                const avgKn = w.items.reduce((a, b) => a + b.sp, 0) / w.items.length;
+                const maxGKn = Math.max(...w.items.map((x) => x.gu));
                 const midDeg = w.items[Math.floor(w.items.length / 2)].dr;
                 const dir = degToCard(midDeg);
                 const wRot = (midDeg + 180) % 360;
@@ -523,7 +775,7 @@
                       <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
                       <div class="win-sub"><span class="arrow" style="transform: rotate(${wRot}deg)">↑</span> ${dir} · ${w.items[0].tideLabel}</div>
                     </div>
-                    <div class="win-wind">${avg} kn<div class="win-sub">G ${maxG}</div></div>
+                    <div class="win-wind">${convertWind(avgKn)} <span class="gust-val">${convertWind(maxGKn)}</span> ${uLbl}</div>
                   </div>
                 `;
               })
@@ -537,7 +789,7 @@
             : r.tideRule === "3h_before_high"
             ? "3h pre-High"
             : "3h pre-High/Low";
-        const onCondText = `${r.minWind}+ kn · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · ${String(r.hourStart).padStart(2, "0")}:00–${String(r.hourEnd).padStart(2, "0")}:00 · ${tideRuleText}`;
+        const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · ${String(r.hourStart).padStart(2, "0")}:00–${String(r.hourEnd).padStart(2, "0")}:00 · ${tideRuleText}`;
 
         const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
         const mapsUrl = isApple
@@ -559,7 +811,7 @@
             <div class="windows-panel" ${isOpen ? "" : "hidden"}>
               <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
               <div class="panel-top-row">
-                <div class="windows-title" style="margin:0">Next 3 Windows</div>
+                <div class="windows-title">Next 3 Windows</div>
                 <a class="dir-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
@@ -574,6 +826,8 @@
         `;
       }).join("");
 
+      renderCityAndTideBar(onCount, totalLoaded);
+
       list.querySelectorAll(".spot-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.spot;
@@ -584,9 +838,6 @@
     }
 
     async function loadAll() {
-      const btn = document.getElementById("refreshBtn");
-      btn.disabled = true;
-      btn.textContent = "…";
       const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
       try {
         if (SPOTS.length === 0) {
@@ -599,20 +850,23 @@
               `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
               `&hourly=wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
               `&daily=sunrise,sunset` +
-              `&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+              `&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
               `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
             const res = await fetch(url);
             if (res.ok) forecasts[spot.id] = await res.json();
           })
         );
-        const firstTime = forecasts[SPOTS[0].id]?.hourly?.time?.[0];
+        const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
         tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
       } finally {
-        btn.disabled = false;
-        btn.textContent = "↻";
         render();
       }
     }
+
+    document.getElementById("cityHeaderBtn").addEventListener("click", () => {
+      cityFolded = !cityFolded;
+      render();
+    });
 
     const modelSelect = document.getElementById("modelSelect");
     modelSelect.value = currentModel;
@@ -622,7 +876,14 @@
       loadAll();
     });
 
-    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    const unitSelect = document.getElementById("unitSelect");
+    unitSelect.value = currentUnit;
+    unitSelect.addEventListener("change", () => {
+      currentUnit = unitSelect.value;
+      localStorage.setItem(STORAGE_UNIT_KEY, currentUnit);
+      render();
+    });
+
     render();
     loadAll();
   </script>
