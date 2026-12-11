@@ -14,6 +14,8 @@ const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
 const STORAGE_RULES_KEY = "chch_kite_rules_v1";
 const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v1";
 const STORAGE_WG_HIDDEN_KEY = "chch_kite_wg_hidden_v1";
+const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
+const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
 
 function loadInitialRulesBySpot() {
   const base = {};
@@ -82,6 +84,8 @@ const els = {
   tideSourceInfo: document.getElementById("tideSourceInfo"),
   linzCsvInput: document.getElementById("linzCsvInput"),
   clearTideBtn: document.getElementById("clearTideBtn"),
+  wgApiKeyInput: document.getElementById("wgApiKeyInput"),
+  saveWgKeyBtn: document.getElementById("saveWgKeyBtn"),
   toggleWindguruBtn: document.getElementById("toggleWindguruBtn"),
   windguruBody: document.getElementById("windguruBody"),
   windguruHeader: document.getElementById("windguruHeader"),
@@ -301,6 +305,66 @@ function getTideStatusForTime(ms, rule) {
   return { ok, label, countdown };
 }
 
+function getWgKey() {
+  return localStorage.getItem(STORAGE_WG_KEY) || DEFAULT_WG_KEY;
+}
+
+function utcToNzIso(utcStr) {
+  const d = new Date(utcStr);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Pacific/Auckland",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(d);
+  const get = (t) => parts.find((p) => p.type === t)?.value || "00";
+  const hh = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hh}:${get("minute")}`;
+}
+
+function normalizeWindguruResponse(d) {
+  const f = d?.forecasts?.[0];
+  if (!f?.time?.length) return null;
+  const nzTimes = f.time.map(utcToNzIso);
+  const nowMs = Date.now();
+  let curIdx = 0;
+  let bestDiff = Infinity;
+  for (let i = 0; i < f.time.length; i++) {
+    const diff = Math.abs(Date.parse(f.time[i]) - nowMs);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      curIdx = i;
+    }
+  }
+  const dates = [...new Set(nzTimes.map((t) => t.slice(0, 10)))];
+  const sr = d.spot?.sunrise || "06:00";
+  const ss = d.spot?.sunset || "21:00";
+  return {
+    hourly: {
+      time: nzTimes,
+      temperature_2m: f.TMP || [],
+      wind_speed_10m: f.WINDSPD || [],
+      wind_gusts_10m: f.GUST || f.WINDSPD || [],
+      wind_direction_10m: f.WINDDIR || []
+    },
+    daily: {
+      time: dates,
+      sunrise: dates.map((dt) => `${dt}T${sr}`),
+      sunset: dates.map((dt) => `${dt}T${ss}`)
+    },
+    current: {
+      time: nzTimes[curIdx],
+      temperature_2m: f.TMP?.[curIdx] ?? 0,
+      wind_speed_10m: f.WINDSPD?.[curIdx] ?? null,
+      wind_gusts_10m: f.GUST?.[curIdx] ?? f.WINDSPD?.[curIdx] ?? null,
+      wind_direction_10m: f.WINDDIR?.[curIdx] ?? null
+    }
+  };
+}
+
 // --- Fetching ---
 async function fetchForecasts(forceRefresh = false) {
   const spotIds = state.selectedSpotIds;
@@ -312,6 +376,7 @@ async function fetchForecasts(forceRefresh = false) {
   els.refreshBtn.disabled = true;
   els.refreshBtn.textContent = "Loading…";
 
+  const isWg = state.model.startsWith("wg:");
   const modelParam = state.model !== "best_match" ? `&models=${encodeURIComponent(state.model)}` : "";
 
   try {
@@ -320,15 +385,26 @@ async function fetchForecasts(forceRefresh = false) {
         const key = `${spotId}:${state.model}`;
         if (!forceRefresh && state.forecasts[key]) return;
         const spot = getSpot(spotId);
-        const url =
-          `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
-          `&hourly=temperature_2m,wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
-          `&daily=sunrise,sunset` +
-          `&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
-          `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);
-        state.forecasts[key] = await res.json();
+        if (isWg) {
+          const wgModel = state.model.slice(3);
+          const res = await fetch(
+            `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`,
+            { headers: { Authorization: `Bearer ${getWgKey()}` } }
+          );
+          if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);
+          const norm = normalizeWindguruResponse(await res.json());
+          if (norm) state.forecasts[key] = norm;
+        } else {
+          const url =
+            `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
+            `&hourly=temperature_2m,wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
+            `&daily=sunrise,sunset` +
+            `&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+            `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);
+          state.forecasts[key] = await res.json();
+        }
       })
     );
 
@@ -728,6 +804,13 @@ async function init() {
   });
 
   els.modelSelect.value = state.model;
+  els.wgApiKeyInput.value = getWgKey();
+  els.saveWgKeyBtn.addEventListener("click", () => {
+    const val = els.wgApiKeyInput.value.trim();
+    if (val) localStorage.setItem(STORAGE_WG_KEY, val);
+    else localStorage.removeItem(STORAGE_WG_KEY);
+    if (state.model.startsWith("wg:")) fetchForecasts(true);
+  });
   els.settingsSpotSelect.innerHTML = SPOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
   syncSettingsInputs();
   renderSpotCheckboxes();

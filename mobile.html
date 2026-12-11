@@ -506,6 +506,17 @@
       color: var(--muted);
       padding: 4px 0;
     }
+
+    .test-badge {
+      font-size: 0.68rem;
+      font-weight: 750;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      letter-spacing: 0.03em;
+    }
   </style>
 </head>
 <body>
@@ -514,6 +525,7 @@
       <h1 style="display:flex;align-items:center;gap:9px;">
         <img src="logo.png" alt="" width="28" height="28" style="border-radius:8px;background:#fff;display:block;flex-shrink:0;" />
         Go Kiting!
+        <span id="testBadge" class="test-badge" hidden>TEST DATA</span>
       </h1>
       <div class="actions">
         <select id="modelSelect" class="btn" aria-label="Model">
@@ -521,6 +533,9 @@
           <option value="best_match">Best</option>
           <option value="ecmwf_ifs025">ECMWF</option>
           <option value="icon_seamless">ICON</option>
+          <option value="wg:gfs">WG GFS</option>
+          <option value="wg:ifs">WG IFS</option>
+          <option value="wg:icon">WG ICON</option>
         </select>
         <select id="unitSelect" class="btn" aria-label="Wind unit">
           <option value="kn">kn</option>
@@ -539,14 +554,80 @@
     const STORAGE_RULES_KEY = "chch_kite_rules_v1";
     const STORAGE_MODEL_KEY = "chch_kite_model_v1";
     const STORAGE_UNIT_KEY = "chch_kite_unit_v1";
+    const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
+    const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
 
     let openSpotId = null;
     const foldedCities = {};
     const openWidgets = {}; // e.g. "tide:Christchurch": true, "wind:Christchurch": true
     let tideEvents = [];
+    let isTestData = false;
     let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gfs_seamless";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
     const forecasts = {};
+
+    function getWgKey() {
+      return localStorage.getItem(STORAGE_WG_KEY) || DEFAULT_WG_KEY;
+    }
+
+    function utcToNzIso(utcStr) {
+      const d = new Date(utcStr);
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Pacific/Auckland",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).formatToParts(d);
+      const get = (t) => parts.find((p) => p.type === t)?.value || "00";
+      const hh = get("hour") === "24" ? "00" : get("hour");
+      return `${get("year")}-${get("month")}-${get("day")}T${hh}:${get("minute")}`;
+    }
+
+    function normalizeWindguruResponse(d) {
+      const f = d?.forecasts?.[0];
+      if (!f?.time?.length) return null;
+      const nzTimes = f.time.map(utcToNzIso);
+      const nowMs = Date.now();
+      let curIdx = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < f.time.length; i++) {
+        const diff = Math.abs(Date.parse(f.time[i]) - nowMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          curIdx = i;
+        }
+      }
+      const dates = [...new Set(nzTimes.map((t) => t.slice(0, 10)))];
+      const sr = d.spot?.sunrise || "06:00";
+      const ss = d.spot?.sunset || "21:00";
+      const tcdc = f.TCDC?.[curIdx] ?? 20;
+      const wCode = (f.APCP1?.[curIdx] ?? 0) > 0.2 ? 61 : tcdc > 75 ? 3 : tcdc > 35 ? 2 : 0;
+
+      return {
+        hourly: {
+          time: nzTimes,
+          wind_speed_10m: f.WINDSPD || [],
+          wind_gusts_10m: f.GUST || f.WINDSPD || [],
+          wind_direction_10m: f.WINDDIR || []
+        },
+        daily: {
+          time: dates,
+          sunrise: dates.map((dt) => `${dt}T${sr}`),
+          sunset: dates.map((dt) => `${dt}T${ss}`)
+        },
+        current: {
+          time: nzTimes[curIdx],
+          temperature_2m: f.TMP?.[curIdx] ?? null,
+          weather_code: wCode,
+          wind_speed_10m: f.WINDSPD?.[curIdx] ?? null,
+          wind_gusts_10m: f.GUST?.[curIdx] ?? f.WINDSPD?.[curIdx] ?? null,
+          wind_direction_10m: f.WINDDIR?.[curIdx] ?? null
+        }
+      };
+    }
 
     function convertWind(kn) {
       if (currentUnit === "ms") return (kn * 0.514444).toFixed(1);
@@ -1375,27 +1456,58 @@
     }
 
     async function loadAll() {
-      const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
+      isTestData = false;
       try {
         if (SPOTS.length === 0) {
           const sRes = await fetch("spots.json");
           if (sRes.ok) SPOTS = await sRes.json();
         }
-        await Promise.all(
-          SPOTS.map(async (spot) => {
-            const url =
-              `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
-              `&hourly=wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
-              `&daily=sunrise,sunset` +
-              `&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
-              `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
-            const res = await fetch(url);
-            if (res.ok) forecasts[spot.id] = await res.json();
-          })
-        );
-        const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
-        tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
+        const isWg = currentModel.startsWith("wg:");
+        if (isWg) {
+          const wgModel = currentModel.slice(3);
+          const headers = { Authorization: `Bearer ${getWgKey()}` };
+          await Promise.all(
+            SPOTS.map(async (spot) => {
+              const url = `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
+              const res = await fetch(url, { headers });
+              if (res.headers.get("X-Test-Data") === "1") isTestData = true;
+              if (res.ok) {
+                const raw = await res.json();
+                const norm = normalizeWindguruResponse(raw);
+                if (norm) forecasts[spot.id] = norm;
+              }
+            })
+          );
+          const tRes = await fetch("https://api.windguru.cz/v1/tides/spot/6381", { headers });
+          if (tRes.ok) {
+            const tData = await tRes.json();
+            if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
+              tideEvents = tData.extremes.map((e) => ({
+                ms: Date.parse(e.time),
+                type: e.type === "high" ? "H" : "L"
+              }));
+            }
+          }
+          if (tideEvents.length === 0) tideEvents = loadTides(Date.now());
+        } else {
+          const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
+          await Promise.all(
+            SPOTS.map(async (spot) => {
+              const url =
+                `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
+                `&hourly=wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
+                `&daily=sunrise,sunset` +
+                `&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+                `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
+              const res = await fetch(url);
+              if (res.ok) forecasts[spot.id] = await res.json();
+            })
+          );
+          const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
+          tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
+        }
       } finally {
+        document.getElementById("testBadge").hidden = !isTestData;
         render();
       }
     }

@@ -51,9 +51,12 @@
           <span>Model</span>
           <select id="modelSelect">
             <option value="best_match">Best Match (Default)</option>
-            <option value="gfs_seamless">GFS (Windguru-style)</option>
+            <option value="gfs_seamless">GFS (Open-Meteo)</option>
             <option value="ecmwf_ifs025">ECMWF IFS</option>
             <option value="icon_seamless">ICON</option>
+            <option value="wg:gfs">WG GFS (Windguru API)</option>
+            <option value="wg:ifs">WG IFS (Windguru API)</option>
+            <option value="wg:icon">WG ICON (Windguru API)</option>
           </select>
         </label>
         <button id="refreshBtn" class="btn btn-secondary" type="button" title="Refresh Open-Meteo forecast">
@@ -210,6 +213,19 @@
               <input type="file" id="linzCsvInput" accept=".csv,text/csv" hidden />
             </label>
             <button id="clearTideBtn" class="btn btn-secondary btn-sm" type="button" hidden>Clear CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card tide-card">
+        <div class="card-header">
+          <div>
+            <h2>Windguru API Key</h2>
+            <p class="muted small">Stored in your browser. <code>wg_test_</code> keys return test data; use a Windguru PRO key for live data.</p>
+          </div>
+          <div class="tide-actions">
+            <input type="text" id="wgApiKeyInput" placeholder="wg_..." style="min-width:260px;background:var(--surface-alt);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:0.84rem;" />
+            <button id="saveWgKeyBtn" class="btn btn-primary btn-sm" type="button">Save Key</button>
           </div>
         </div>
       </section>
