@@ -5,6 +5,7 @@ const DIR_PRESETS = {
   northish: [315, 45],
   nw: [285, 345],
   swish: [195, 260],
+  westish: [240, 300],
   ne_e: [30, 100],
   any: [0, 360]
 };

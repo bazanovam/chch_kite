@@ -112,6 +112,28 @@
     ]
   },
   {
+    "id": "little_amst",
+    "city": "Christchurch",
+    "name": "Little Amst",
+    "lat": -43.558,
+    "lon": 172.738,
+    "notes": "140 Beachville Road, Redcliffs. Estuary spot working in Westish winds with the same tide window as Estuary.",
+    "defaults": {
+      "minWind": 12,
+      "dirPreset": "westish",
+      "dirMin": 240,
+      "dirMax": 300,
+      "hourStart": 10,
+      "hourEnd": 21,
+      "tideRule": "3h_before_high_or_low"
+    },
+    "links": [
+      { "label": "Windguru 6381 ↗", "url": "https://www.windguru.cz/6381" },
+      { "label": "Zephyr Live ↗", "url": "https://www.zephyrapp.nz/" },
+      { "label": "WindWatch ↗", "url": "https://windwatch.co.nz/christchurch" }
+    ]
+  },
+  {
     "id": "muriwai",
     "city": "Auckland",
     "name": "Muriwai",
