@@ -965,7 +965,7 @@
           nowHtml = `
             <span class="spot-now-top">
               <span><strong class="avg-val">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
-              <span>${degToCard(cur.wind_direction_10m)} <span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">${degToCard(cur.wind_direction_10m)}<span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
             </span>
             <span class="gust-val">G <strong>${gustStr}</strong> ${uLbl}</span>
           `;
