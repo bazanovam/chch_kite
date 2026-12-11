@@ -222,6 +222,19 @@
       display: block;
     }
 
+    .wind-svg {
+      width: 100%;
+      height: 92px;
+      display: block;
+    }
+
+    .windy-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.72rem;
+      font-weight: 650;
+    }
+
     .spot-list {
       display: flex;
       flex-direction: column;
@@ -899,6 +912,91 @@
       `;
     }
 
+    function buildTodayWindHtml(data, spot, nowMs) {
+      if (!data?.hourly?.time?.length || !spot) return "";
+      const todayDate = (data.current?.time || data.hourly.time[0]).slice(0, 10);
+      const h = data.hourly;
+      const pts = [];
+      for (let i = 0; i < h.time.length; i++) {
+        if (!h.time[i].startsWith(todayDate)) continue;
+        const hr = Number(h.time[i].slice(11, 13));
+        if (hr < 6 || hr > 22) continue;
+        const sp = h.wind_speed_10m[i];
+        const gu = h.wind_gusts_10m[i] ?? sp;
+        const dr = h.wind_direction_10m[i];
+        if (sp == null || dr == null) continue;
+        pts.push({ hr, ms: isoMs(h.time[i]), sp, gu, dr });
+      }
+      if (pts.length < 2) return "";
+
+      const W = 440;
+      const H = 96;
+      const topPad = 14;
+      const botPad = 30;
+      const plotH = H - topPad - botPad;
+      const maxKn = Math.max(20, ...pts.map((p) => p.gu));
+
+      const xFor = (i) => (i / (pts.length - 1)) * (W - 24) + 12;
+      const yFor = (kn) => topPad + plotH - (kn / maxKn) * plotH;
+
+      const avgPath = pts
+        .map((p, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(p.sp).toFixed(1)}`)
+        .join(" ");
+      const avgArea = `${avgPath} L${xFor(pts.length - 1).toFixed(1)},${topPad + plotH} L${xFor(0).toFixed(1)},${topPad + plotH} Z`;
+      const gustPath = pts
+        .map((p, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(p.gu).toFixed(1)}`)
+        .join(" ");
+
+      const startMs = pts[0].ms;
+      const endMs = pts[pts.length - 1].ms;
+      let nowLine = "";
+      if (nowMs >= startMs && nowMs <= endMs) {
+        const nowX = ((nowMs - startMs) / (endMs - startMs)) * (W - 24) + 12;
+        nowLine = `<line x1="${nowX.toFixed(1)}" y1="6" x2="${nowX.toFixed(1)}" y2="${topPad + plotH}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      }
+
+      const ticksHtml = pts
+        .map((p, i) => {
+          if (p.hr % 3 !== 0 && i !== 0 && i !== pts.length - 1) return "";
+          const x = xFor(i);
+          const rot = (p.dr + 180) % 360;
+          const val = convertWind(p.sp);
+          return `
+            <text x="${x.toFixed(1)}" y="${yFor(p.sp) - 5}" text-anchor="middle" fill="#e8f1fa" font-size="10" font-weight="700" font-family="-apple-system, sans-serif">${val}</text>
+            <g transform="translate(${x.toFixed(1)}, ${H - 18}) rotate(${rot})">
+              <path d="M0 5V-5M-3 -2L0 -5L3 -2" fill="none" stroke="#93acc4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <text x="${x.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#8ea7bf" font-size="9.5" font-weight="600" font-family="-apple-system, sans-serif">${String(p.hr).padStart(2, "0")}h</text>
+          `;
+        })
+        .join("");
+
+      const windyUrl = `https://www.windy.com/${spot.lat}/${spot.lon}?wind,${spot.lat},${spot.lon},11`;
+
+      return `
+        <div class="tide-bar">
+          <div class="tide-bar-top">
+            <span>Today's Wind (${unitLabel()}) · <span style="color:#f59e0b;">-- Gusts</span></span>
+            <a class="windy-link" href="${windyUrl}" target="_blank" rel="noopener noreferrer">Windy ↗</a>
+          </div>
+          <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Today's wind graph">
+            <defs>
+              <linearGradient id="windFill-${spot.id}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48"/>
+                <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
+              </linearGradient>
+            </defs>
+            <line x1="12" y1="${topPad + plotH}" x2="${W - 12}" y2="${topPad + plotH}" stroke="rgba(148,184,218,0.18)" stroke-width="1"/>
+            <path d="${avgArea}" fill="url(#windFill-${spot.id})"/>
+            <path d="${gustPath}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.85"/>
+            <path d="${avgPath}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+            ${nowLine}
+            ${ticksHtml}
+          </svg>
+        </div>
+      `;
+    }
+
     function renderSpotCard(spot) {
       const uLbl = unitLabel();
       const data = forecasts[spot.id];
@@ -1060,6 +1158,7 @@
 
           const folded = Boolean(foldedCities[city]);
           const tideHtml = city === "Christchurch" ? buildTideGraphHtml(Date.now()) : "";
+          const windHtml = buildTodayWindHtml(firstData, citySpots[0], Date.now());
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
@@ -1078,6 +1177,7 @@
               </button>
               <div class="city-body">
                 ${tideHtml}
+                ${windHtml}
                 <div class="spot-list">
                   ${cards.map((c) => c.html).join("")}
                 </div>
