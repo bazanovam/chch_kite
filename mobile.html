@@ -449,32 +449,7 @@
       </div>
     </header>
 
-    <section id="cityGroup" class="city-group">
-      <button id="cityHeaderBtn" class="city-row" type="button" aria-expanded="true">
-        <span class="city-left">
-          <span id="cityDot" class="dot"></span>
-          <span class="city-title-row">
-            <span class="city-title">Christchurch</span>
-            <span id="cityWeather" class="city-weather">…</span>
-            <span id="citySun" class="city-sun"></span>
-          </span>
-        </span>
-        <span class="city-right">
-          <span class="chev">▼</span>
-        </span>
-      </button>
-
-      <div class="city-body">
-        <div id="tideBar" class="tide-bar">
-          <div class="tide-bar-top">
-            <span>Tide</span>
-            <span id="tideNowLabel">Now</span>
-          </div>
-          <div id="tideGraphWrap"></div>
-        </div>
-        <div id="spotList" class="spot-list"></div>
-      </div>
-    </section>
+    <div id="cityGroups" style="display:flex;flex-direction:column;gap:12px;"></div>
   </div>
 
   <script>
@@ -485,7 +460,7 @@
     const STORAGE_UNIT_KEY = "chch_kite_unit_v1";
 
     let openSpotId = null;
-    let cityFolded = false;
+    const foldedCities = {};
     let tideEvents = [];
     let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gfs_seamless";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
@@ -792,11 +767,9 @@
       });
     }
 
-    function renderTideGraph(nowMs) {
-      const wrap = document.getElementById("tideGraphWrap");
+    function buildTideGraphHtml(nowMs) {
       if (!tideEvents || tideEvents.length < 2) {
-        wrap.innerHTML = `<div class="empty">Loading tide graph…</div>`;
-        return;
+        return `<div class="empty">Loading tide graph…</div>`;
       }
 
       const startMs = nowMs - 3 * 3600 * 1000;
@@ -839,7 +812,6 @@
       const nowX = xFor(nowMs);
       const nowY = midY - valAt(nowMs) * amp;
       const nowTide = tideCheck(nowMs, "any");
-      document.getElementById("tideNowLabel").textContent = nowTide.incoming ? "Incoming ↑" : "Outgoing ↓";
 
       const labelsHtml = tideEvents
         .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
@@ -852,204 +824,240 @@
         })
         .join("");
 
-      wrap.innerHTML = `
-        <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
-          <defs>
-            <linearGradient id="tideGreen" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
-              <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
-            </linearGradient>
-            <linearGradient id="tideRed" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06"/>
-              <stop offset="100%" stop-color="#ef4444" stop-opacity="0.65"/>
-            </linearGradient>
-            <clipPath id="aboveMid">
-              <rect x="0" y="0" width="${W}" height="${midY}"/>
-            </clipPath>
-            <clipPath id="belowMid">
-              <rect x="0" y="${midY}" width="${W}" height="${H - midY}"/>
-            </clipPath>
-          </defs>
+      return `
+        <div class="tide-bar">
+          <div class="tide-bar-top">
+            <span>Tide</span>
+            <span>${nowTide.incoming ? "Incoming ↑" : "Outgoing ↓"}</span>
+          </div>
+          <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
+            <defs>
+              <linearGradient id="tideGreen" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
+                <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
+              </linearGradient>
+              <linearGradient id="tideRed" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06"/>
+                <stop offset="100%" stop-color="#ef4444" stop-opacity="0.65"/>
+              </linearGradient>
+              <clipPath id="aboveMid">
+                <rect x="0" y="0" width="${W}" height="${midY}"/>
+              </clipPath>
+              <clipPath id="belowMid">
+                <rect x="0" y="${midY}" width="${W}" height="${H - midY}"/>
+              </clipPath>
+            </defs>
 
-          <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,184,218,0.2)" stroke-width="1"/>
-          <path d="${areaD}" fill="url(#tideGreen)" clip-path="url(#aboveMid)"/>
-          <path d="${areaD}" fill="url(#tideRed)" clip-path="url(#belowMid)"/>
-          <path d="${curveD}" fill="none" stroke="#e8f1fa" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,184,218,0.2)" stroke-width="1"/>
+            <path d="${areaD}" fill="url(#tideGreen)" clip-path="url(#aboveMid)"/>
+            <path d="${areaD}" fill="url(#tideRed)" clip-path="url(#belowMid)"/>
+            <path d="${curveD}" fill="none" stroke="#e8f1fa" stroke-width="1.8" stroke-linecap="round"/>
 
-          <line x1="${nowX.toFixed(1)}" y1="4" x2="${nowX.toFixed(1)}" y2="${H - 4}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
-          <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.5" fill="#38bdf8" stroke="#08121e" stroke-width="1.5"/>
+            <line x1="${nowX.toFixed(1)}" y1="4" x2="${nowX.toFixed(1)}" y2="${H - 4}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.5" fill="#38bdf8" stroke="#08121e" stroke-width="1.5"/>
 
-          ${labelsHtml}
-        </svg>
+            ${labelsHtml}
+          </svg>
+        </div>
       `;
     }
 
-    function renderCityAndTideBar(onCount, amberCount, totalLoaded) {
-      const cityGroup = document.getElementById("cityGroup");
-      cityGroup.classList.toggle("folded", cityFolded);
-      document.getElementById("cityHeaderBtn").setAttribute("aria-expanded", String(!cityFolded));
+    function renderSpotCard(spot) {
+      const uLbl = unitLabel();
+      const data = forecasts[spot.id];
+      const r = loadRules(spot.id);
+      let status = "loading";
+      let dotClass = "";
+      let nowHtml = "…";
+      let subLine = `<div class="spot-sub">Loading…</div>`;
+      const windowsAll = getNext3Windows(spot.id);
 
-      const cityDot = document.getElementById("cityDot");
-      if (totalLoaded === 0) {
-        cityDot.className = "dot";
-      } else if (onCount > 0) {
-        cityDot.className = "dot on";
-      } else if (amberCount > 0) {
-        cityDot.className = "dot amber";
-      } else {
-        cityDot.className = "dot skip";
+      if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
+        const cur = data.current;
+        const curMs = isoMs(cur.time);
+        const tCheck = tideCheck(curMs, r.tideRule);
+        const isDay = isDaylightBySun(data, cur.time, curMs);
+        const isOn = isDay && cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
+        const isAmber =
+          !isOn &&
+          isDay &&
+          tCheck.ok &&
+          cur.wind_speed_10m >= Math.max(8, r.minWind - 2) &&
+          dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15);
+        status = isOn ? "on" : isAmber ? "amber" : "skip";
+        const rot = (cur.wind_direction_10m + 180) % 360;
+        dotClass = status;
+        const avgStr = convertWind(cur.wind_speed_10m);
+        const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
+
+        nowHtml = `
+          <span class="spot-now-top">
+            <span><strong class="avg-val">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">${degToCard(cur.wind_direction_10m)}<span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
+          </span>
+          <span class="gust-val">G <strong>${gustStr}</strong> ${uLbl}</span>
+        `;
+
+        let subText = "No window in 10d";
+        if (isOn) {
+          const hrsLeft = getHoursLeft(spot.id, curMs, tCheck);
+          subText = `${hrsLeft.toFixed(1)}hrs left`;
+        } else {
+          const nextWin = windowsAll.find((w) => w.startMs > curMs);
+          if (nextWin) {
+            const hrsUntil = (nextWin.startMs - curMs) / 3600000;
+            subText = `Next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
+          }
+        }
+        subLine = `<div class="spot-sub">${subText}</div>`;
       }
 
-      const firstData = forecasts[SPOTS[0]?.id];
-      const firstCur = firstData?.current;
-      document.getElementById("cityWeather").innerHTML = firstCur
-        ? weatherIconTemp(firstCur.weather_code, firstCur.temperature_2m)
-        : "…";
+      const isOpen = openSpotId === spot.id;
+      const windows = isOpen ? windowsAll : [];
 
-      const sr = firstData?.daily?.sunrise?.[0];
-      const ss = firstData?.daily?.sunset?.[0];
-      document.getElementById("citySun").innerHTML =
-        sr && ss
-          ? `<span class="sun-pair">${sunriseSvg()}${sr.slice(11, 16)}</span><span class="sun-pair">${sunsetSvg()}${ss.slice(11, 16)}</span>`
-          : "";
+      const windowsHtml = !isOpen
+        ? ""
+        : windows.length === 0
+        ? `<div class="empty">No matching windows in the next 10 days.</div>`
+        : windows
+            .map((w) => {
+              const avgKn = w.items.reduce((a, b) => a + b.sp, 0) / w.items.length;
+              const maxGKn = Math.max(...w.items.map((x) => x.gu));
+              const midDeg = w.items[Math.floor(w.items.length / 2)].dr;
+              const dir = degToCard(midDeg);
+              const wRot = (midDeg + 180) % 360;
+              const sHr = String(w.startHr).padStart(2, "0") + ":00";
+              const eHr = String(w.endHr + 1).padStart(2, "0") + ":00";
+              return `
+                <div class="win-row">
+                  <div>
+                    <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
+                    <div class="win-sub"><span class="arrow" style="transform: rotate(${wRot}deg)">↑</span> ${dir} · ${w.items[0].tideLabel}</div>
+                  </div>
+                  <div class="win-wind">${convertWind(avgKn)} <span class="gust-val">${convertWind(maxGKn)}</span> ${uLbl}</div>
+                </div>
+              `;
+            })
+            .join("");
 
-      renderTideGraph(Date.now());
+      const tideRuleText =
+        r.tideRule === "any"
+          ? "Any tide"
+          : r.tideRule === "2h_around_high"
+          ? "±2h High tide"
+          : r.tideRule === "3h_before_high"
+          ? "3h pre-High"
+          : "3h pre-High/Low";
+      const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · Sunrise–Sunset · ${tideRuleText}`;
+
+      const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const mapsUrl = isApple
+        ? `https://maps.apple.com/?daddr=${spot.lat},${spot.lon}&q=${encodeURIComponent(spot.name)}`
+        : `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lon}`;
+
+      const html = `
+        <div class="spot-item ${isOpen ? "open" : ""}">
+          <button class="spot-btn" type="button" data-spot="${spot.id}">
+            <span class="spot-left">
+              <span class="dot ${dotClass}"></span>
+              <span>
+                <span class="spot-name">${spot.name}</span>
+                ${subLine}
+              </span>
+            </span>
+            <span class="spot-now">${nowHtml}</span>
+          </button>
+          <div class="windows-panel" ${isOpen ? "" : "hidden"}>
+            <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
+            <div class="panel-top-row">
+              <div class="windows-title">Next 3 Windows</div>
+              <a class="dir-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                  <circle cx="12" cy="11" r="2.2"/>
+                </svg>
+                Get directions
+              </a>
+            </div>
+            ${windowsHtml}
+          </div>
+        </div>
+      `;
+      return { status, html };
     }
 
     function render() {
-      const list = document.getElementById("spotList");
-      const uLbl = unitLabel();
-      let onCount = 0;
-      let amberCount = 0;
-      let totalLoaded = 0;
-
-      list.innerHTML = SPOTS.map((spot) => {
-        const data = forecasts[spot.id];
-        const r = loadRules(spot.id);
-        let dotClass = "";
-        let nowHtml = "…";
-        let subLine = `<div class="spot-sub">Loading…</div>`;
-
-        const windowsAll = getNext3Windows(spot.id);
-
-        if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
-          totalLoaded++;
-          const cur = data.current;
-          const curMs = isoMs(cur.time);
-          const tCheck = tideCheck(curMs, r.tideRule);
-          const isDay = isDaylightBySun(data, cur.time, curMs);
-          const isOn = isDay && cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
-          const isAmber =
-            !isOn &&
-            isDay &&
-            tCheck.ok &&
-            cur.wind_speed_10m >= Math.max(8, r.minWind - 2) &&
-            dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15);
-          if (isOn) onCount++;
-          else if (isAmber) amberCount++;
-          const rot = (cur.wind_direction_10m + 180) % 360;
-          dotClass = isOn ? "on" : isAmber ? "amber" : "skip";
-          const avgStr = convertWind(cur.wind_speed_10m);
-          const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
-
-          nowHtml = `
-            <span class="spot-now-top">
-              <span><strong class="avg-val">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
-              <span style="display:inline-flex;align-items:center;gap:6px;">${degToCard(cur.wind_direction_10m)}<span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
-            </span>
-            <span class="gust-val">G <strong>${gustStr}</strong> ${uLbl}</span>
-          `;
-
-          let subText = "No window in 10d";
-          if (isOn) {
-            const hrsLeft = getHoursLeft(spot.id, curMs, tCheck);
-            subText = `${hrsLeft.toFixed(1)}hrs left`;
-          } else {
-            const nextWin = windowsAll.find((w) => w.startMs > curMs);
-            if (nextWin) {
-              const hrsUntil = (nextWin.startMs - curMs) / 3600000;
-              subText = `Next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
-            }
-          }
-          subLine = `<div class="spot-sub">${subText}</div>`;
+      const container = document.getElementById("cityGroups");
+      const cityOrder = [];
+      const byCity = {};
+      for (const spot of SPOTS) {
+        const city = spot.city || "Christchurch";
+        if (!byCity[city]) {
+          byCity[city] = [];
+          cityOrder.push(city);
         }
+        byCity[city].push(spot);
+      }
 
-        const isOpen = openSpotId === spot.id;
-        const windows = isOpen ? windowsAll : [];
+      container.innerHTML = cityOrder
+        .map((city) => {
+          const citySpots = byCity[city];
+          const cards = citySpots.map((s) => renderSpotCard(s));
+          const hasOn = cards.some((c) => c.status === "on");
+          const hasAmber = cards.some((c) => c.status === "amber");
+          const hasLoaded = cards.some((c) => c.status !== "loading");
+          const cityDotClass = !hasLoaded ? "" : hasOn ? "on" : hasAmber ? "amber" : "skip";
 
-        const windowsHtml = !isOpen
-          ? ""
-          : windows.length === 0
-          ? `<div class="empty">No matching windows in the next 10 days.</div>`
-          : windows
-              .map((w) => {
-                const avgKn = w.items.reduce((a, b) => a + b.sp, 0) / w.items.length;
-                const maxGKn = Math.max(...w.items.map((x) => x.gu));
-                const midDeg = w.items[Math.floor(w.items.length / 2)].dr;
-                const dir = degToCard(midDeg);
-                const wRot = (midDeg + 180) % 360;
-                const sHr = String(w.startHr).padStart(2, "0") + ":00";
-                const eHr = String(w.endHr + 1).padStart(2, "0") + ":00";
-                return `
-                  <div class="win-row">
-                    <div>
-                      <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
-                      <div class="win-sub"><span class="arrow" style="transform: rotate(${wRot}deg)">↑</span> ${dir} · ${w.items[0].tideLabel}</div>
-                    </div>
-                    <div class="win-wind">${convertWind(avgKn)} <span class="gust-val">${convertWind(maxGKn)}</span> ${uLbl}</div>
-                  </div>
-                `;
-              })
-              .join("");
+          const firstData = forecasts[citySpots[0]?.id];
+          const firstCur = firstData?.current;
+          const weatherHtml = firstCur
+            ? weatherIconTemp(firstCur.weather_code, firstCur.temperature_2m)
+            : "…";
+          const sr = firstData?.daily?.sunrise?.[0];
+          const ss = firstData?.daily?.sunset?.[0];
+          const sunHtml =
+            sr && ss
+              ? `<span class="sun-pair">${sunriseSvg()}${sr.slice(11, 16)}</span><span class="sun-pair">${sunsetSvg()}${ss.slice(11, 16)}</span>`
+              : "";
 
-        const tideRuleText =
-          r.tideRule === "any"
-            ? "Any tide"
-            : r.tideRule === "2h_around_high"
-            ? "±2h High tide"
-            : r.tideRule === "3h_before_high"
-            ? "3h pre-High"
-            : "3h pre-High/Low";
-        const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · Sunrise–Sunset · ${tideRuleText}`;
+          const folded = Boolean(foldedCities[city]);
+          const tideHtml = city === "Christchurch" ? buildTideGraphHtml(Date.now()) : "";
 
-        const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        const mapsUrl = isApple
-          ? `https://maps.apple.com/?daddr=${spot.lat},${spot.lon}&q=${encodeURIComponent(spot.name)}`
-          : `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lon}`;
-
-        return `
-          <div class="spot-item ${isOpen ? "open" : ""}">
-            <button class="spot-btn" type="button" data-spot="${spot.id}">
-              <span class="spot-left">
-                <span class="dot ${dotClass}"></span>
-                <span>
-                  <span class="spot-name">${spot.name}</span>
-                  ${subLine}
+          return `
+            <section class="city-group ${folded ? "folded" : ""}">
+              <button class="city-row" type="button" data-city="${city}" aria-expanded="${!folded}">
+                <span class="city-left">
+                  <span class="dot ${cityDotClass}"></span>
+                  <span class="city-title-row">
+                    <span class="city-title">${city}</span>
+                    <span class="city-weather">${weatherHtml}</span>
+                    <span class="city-sun">${sunHtml}</span>
+                  </span>
                 </span>
-              </span>
-              <span class="spot-now">${nowHtml}</span>
-            </button>
-            <div class="windows-panel" ${isOpen ? "" : "hidden"}>
-              <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
-              <div class="panel-top-row">
-                <div class="windows-title">Next 3 Windows</div>
-                <a class="dir-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
-                    <circle cx="12" cy="11" r="2.2"/>
-                  </svg>
-                  Get directions
-                </a>
+                <span class="city-right">
+                  <span class="chev">▼</span>
+                </span>
+              </button>
+              <div class="city-body">
+                ${tideHtml}
+                <div class="spot-list">
+                  ${cards.map((c) => c.html).join("")}
+                </div>
               </div>
-              ${windowsHtml}
-            </div>
-          </div>
-        `;
-      }).join("");
+            </section>
+          `;
+        })
+        .join("");
 
-      renderCityAndTideBar(onCount, amberCount, totalLoaded);
+      container.querySelectorAll(".city-row").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const c = btn.dataset.city;
+          foldedCities[c] = !foldedCities[c];
+          render();
+        });
+      });
 
-      list.querySelectorAll(".spot-btn").forEach((btn) => {
+      container.querySelectorAll(".spot-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.spot;
           openSpotId = openSpotId === id ? null : id;
@@ -1083,11 +1091,6 @@
         render();
       }
     }
-
-    document.getElementById("cityHeaderBtn").addEventListener("click", () => {
-      cityFolded = !cityFolded;
-      render();
-    });
 
     const modelSelect = document.getElementById("modelSelect");
     modelSelect.value = currentModel;

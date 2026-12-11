@@ -1,6 +1,7 @@
 [
   {
     "id": "estuary",
+    "city": "Christchurch",
     "name": "Estuary",
     "lat": -43.55,
     "lon": 172.73,
@@ -23,6 +24,7 @@
   },
   {
     "id": "new_brighton",
+    "city": "Christchurch",
     "name": "North Beach",
     "lat": -43.495,
     "lon": 172.735,
@@ -45,6 +47,7 @@
   },
   {
     "id": "sumner",
+    "city": "Christchurch",
     "name": "Sumner Beach",
     "lat": -43.57,
     "lon": 172.76,
@@ -66,6 +69,7 @@
   },
   {
     "id": "southshore",
+    "city": "Christchurch",
     "name": "Harlem",
     "lat": -43.553,
     "lon": 172.748,
@@ -87,6 +91,7 @@
   },
   {
     "id": "ellesmere",
+    "city": "Christchurch",
     "name": "Lake Ellesmere",
     "lat": -43.78,
     "lon": 172.45,
@@ -104,6 +109,27 @@
       { "label": "Groundswell Guide ↗", "url": "https://groundswell.co.nz/blogs/locations/lake-ellesmere-te-waihora" },
       { "label": "Zephyr Live ↗", "url": "https://www.zephyrapp.nz/" },
       { "label": "WindWatch ↗", "url": "https://windwatch.co.nz/christchurch" }
+    ]
+  },
+  {
+    "id": "muriwai",
+    "city": "Auckland",
+    "name": "Muriwai",
+    "lat": -36.827,
+    "lon": 174.426,
+    "notes": "Exposed west-coast surf spot (intermediate to advanced). Best in SSW–NW winds (14+ kn) at mid-to-low tide when beach is wide; heavy Tasman swells, strong rips, avoid lifeguard flags.",
+    "defaults": {
+      "minWind": 14,
+      "dirPreset": "custom",
+      "dirMin": 195,
+      "dirMax": 325,
+      "hourStart": 10,
+      "hourEnd": 21,
+      "tideRule": "any"
+    },
+    "links": [
+      { "label": "Kiteforum Guide ↗", "url": "https://se.kiteforum.com/kitesurf/spot/Muriwai" },
+      { "label": "Zephyr Live ↗", "url": "https://www.zephyrapp.nz/" }
     ]
   }
 ]
