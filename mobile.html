@@ -119,6 +119,13 @@
       gap: 4px;
     }
 
+    .city-sun {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+      display: block;
+    }
+
     .city-right {
       display: flex;
       align-items: center;
@@ -413,9 +420,12 @@
       <button id="cityHeaderBtn" class="city-row" type="button" aria-expanded="true">
         <span class="city-left">
           <span id="cityDot" class="dot"></span>
-          <span class="city-title-row">
-            <span class="city-title">Christchurch</span>
-            <span id="cityWeather" class="city-weather">…</span>
+          <span>
+            <span class="city-title-row">
+              <span class="city-title">Christchurch</span>
+              <span id="cityWeather" class="city-weather">…</span>
+            </span>
+            <span id="citySun" class="city-sun"></span>
           </span>
         </span>
         <span class="city-right">
@@ -561,26 +571,32 @@
       }
       let ok = true;
       let countdown = "";
+      let remainingMs = Infinity;
       if (rule === "3h_before_high_or_low") {
         ok = Boolean(preH || preL);
         if (ok) {
           const target = preH && (!preL || nextH.ms <= nextLowMs(nextL)) ? nextH : nextL;
-          countdown = `Tide: ${fmtDuration(target.ms - ms)} left`;
+          remainingMs = Math.max(0, target.ms - ms);
+          countdown = `Tide: ${fmtDuration(remainingMs)} left`;
         } else if (nextH || nextL) {
           const nextEv = !nextL || (nextH && nextH.ms < nextL.ms) ? nextH : nextL;
           countdown = `Tide opens in ${fmtDuration(nextEv.ms - threeHrs - ms)}`;
         }
       } else if (rule === "3h_before_high") {
         ok = Boolean(preH);
-        if (ok) countdown = `Tide: ${fmtDuration(nextH.ms - ms)} left`;
-        else if (nextH) countdown = `Tide opens in ${fmtDuration(nextH.ms - threeHrs - ms)}`;
+        if (ok) {
+          remainingMs = Math.max(0, nextH.ms - ms);
+          countdown = `Tide: ${fmtDuration(remainingMs)} left`;
+        } else if (nextH) countdown = `Tide opens in ${fmtDuration(nextH.ms - threeHrs - ms)}`;
       } else if (rule === "2h_around_high") {
         ok = Boolean(aroundH);
-        if (ok) countdown = `Tide: ${fmtDuration(aroundH.ms + twoHrs - ms)} left`;
-        else if (nextH) countdown = `Tide opens in ${fmtDuration(nextH.ms - twoHrs - ms)}`;
+        if (ok) {
+          remainingMs = Math.max(0, aroundH.ms + twoHrs - ms);
+          countdown = `Tide: ${fmtDuration(remainingMs)} left`;
+        } else if (nextH) countdown = `Tide opens in ${fmtDuration(nextH.ms - twoHrs - ms)}`;
       }
       const incoming = nextH && nextL ? nextH.ms < nextL.ms : Boolean(nextH);
-      return { ok, label, countdown, incoming };
+      return { ok, label, countdown, incoming, remainingMs };
     }
 
     function nextLowMs(ev) {
@@ -623,6 +639,55 @@
       return "";
     }
 
+    function isDaylightBySun(data, isoTime, ms) {
+      const srList = data?.daily?.sunrise;
+      const ssList = data?.daily?.sunset;
+      if (!srList?.length || !ssList?.length) {
+        const hr = Number(isoTime.slice(11, 13));
+        return hr >= 6 && hr <= 21;
+      }
+      const idx = data.daily.time?.indexOf(isoTime.slice(0, 10)) ?? -1;
+      if (idx < 0) {
+        const hr = Number(isoTime.slice(11, 13));
+        return hr >= 6 && hr <= 21;
+      }
+      return ms >= isoMs(srList[idx]) && ms <= isoMs(ssList[idx]);
+    }
+
+    function getHoursLeft(spotId, curMs, tCheck) {
+      const data = forecasts[spotId];
+      if (!data?.hourly) return 1;
+      const r = loadRules(spotId);
+      const h = data.hourly;
+      let endMs = curMs + 3600 * 1000;
+
+      for (let i = 0; i < h.time.length; i++) {
+        const t = h.time[i];
+        const ms = isoMs(t);
+        if (ms <= curMs) continue;
+        const sp = h.wind_speed_10m[i];
+        const dr = h.wind_direction_10m[i];
+        const tide = tideCheck(ms, r.tideRule);
+        if (sp != null && dr != null && isDaylightBySun(data, t, ms) && sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax) && tide.ok) {
+          endMs = ms + 3600 * 1000;
+        } else {
+          break;
+        }
+      }
+
+      if (tCheck && Number.isFinite(tCheck.remainingMs)) {
+        endMs = Math.min(endMs, curMs + tCheck.remainingMs);
+      }
+      const todayIdx = data.daily?.time?.indexOf(new Date(curMs).toISOString().slice(0, 10)) ?? 0;
+      const ssStr = data.daily?.sunset?.[Math.max(0, todayIdx)];
+      if (ssStr) {
+        const ssMs = isoMs(ssStr);
+        if (ssMs >= curMs) endMs = Math.min(endMs, ssMs);
+      }
+
+      return Math.max(0.1, (endMs - curMs) / 3600000);
+    }
+
     function getNext3Windows(spotId) {
       const data = forecasts[spotId];
       if (!data?.hourly) return [];
@@ -640,7 +705,7 @@
         if (ms < nowMs - 3600 * 1000) continue;
         const hr = Number(t.slice(11, 13));
         const tide = tideCheck(ms, r.tideRule);
-        if (hr >= r.hourStart && hr <= r.hourEnd && sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax) && tide.ok) {
+        if (isDaylightBySun(data, t, ms) && sp >= r.minWind && dirOk(dr, r.dirMin, r.dirMax) && tide.ok) {
           matching.push({ t, hr, ms, sp, gu: h.wind_gusts_10m[i] ?? sp, dr, tideLabel: tide.label });
         }
       }
@@ -653,7 +718,7 @@
           prev.endHr = m.hr;
           prev.items.push(m);
         } else {
-          sessions.push({ datePart, startHr: m.hr, endHr: m.hr, items: [m] });
+          sessions.push({ datePart, startHr: m.hr, endHr: m.hr, startMs: m.ms, items: [m] });
         }
       }
       return sessions.slice(0, 3);
@@ -782,10 +847,16 @@
         cityPill.textContent = "All Skip";
       }
 
-      const firstCur = forecasts[SPOTS[0]?.id]?.current;
+      const firstData = forecasts[SPOTS[0]?.id];
+      const firstCur = firstData?.current;
       document.getElementById("cityWeather").textContent = firstCur
         ? weatherIconTemp(firstCur.weather_code, firstCur.temperature_2m)
         : "…";
+
+      const sr = firstData?.daily?.sunrise?.[0];
+      const ss = firstData?.daily?.sunset?.[0];
+      document.getElementById("citySun").textContent =
+        sr && ss ? `🌅 ${sr.slice(11, 16)} · 🌇 ${ss.slice(11, 16)}` : "";
 
       renderTideGraph(Date.now());
     }
@@ -803,12 +874,15 @@
         let nowHtml = "…";
         let subLine = `<div class="spot-sub">Loading…</div>`;
 
+        const windowsAll = getNext3Windows(spot.id);
+
         if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
           totalLoaded++;
           const cur = data.current;
           const curMs = isoMs(cur.time);
           const tCheck = tideCheck(curMs, r.tideRule);
-          const isOn = cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
+          const isDay = isDaylightBySun(data, cur.time, curMs);
+          const isOn = isDay && cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
           if (isOn) onCount++;
           const rot = (cur.wind_direction_10m + 180) % 360;
           dotClass = isOn ? "on" : "skip";
@@ -816,12 +890,23 @@
           const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
 
           nowHtml = `<strong class="avg-val">${avgStr}</strong> <span class="gust-val">${gustStr}</span> <span class="unit-lbl">${uLbl}</span> · <span class="arrow" style="transform: rotate(${rot}deg)">↑</span> ${degToCard(cur.wind_direction_10m)}`;
-          const subText = r.tideRule === "any" ? sunCheck(data, curMs, r) : tCheck.countdown || tCheck.label;
+
+          let subText = "No window in 10d";
+          if (isOn) {
+            const hrsLeft = getHoursLeft(spot.id, curMs, tCheck);
+            subText = `${hrsLeft.toFixed(1)}hrs left`;
+          } else {
+            const nextWin = windowsAll.find((w) => w.startMs > curMs);
+            if (nextWin) {
+              const hrsUntil = (nextWin.startMs - curMs) / 3600000;
+              subText = `Next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
+            }
+          }
           subLine = `<div class="spot-sub">${subText}</div>`;
         }
 
         const isOpen = openSpotId === spot.id;
-        const windows = isOpen ? getNext3Windows(spot.id) : [];
+        const windows = isOpen ? windowsAll : [];
 
         const windowsHtml = !isOpen
           ? ""
@@ -856,7 +941,7 @@
             : r.tideRule === "3h_before_high"
             ? "3h pre-High"
             : "3h pre-High/Low";
-        const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · ${String(r.hourStart).padStart(2, "0")}:00–${String(r.hourEnd).padStart(2, "0")}:00 · ${tideRuleText}`;
+        const onCondText = `${convertWind(r.minWind)}+ ${uLbl} · ${degToCard(r.dirMin)}–${degToCard(r.dirMax)} (${r.dirMin}°–${r.dirMax}°) · Sunrise–Sunset · ${tideRuleText}`;
 
         const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
         const mapsUrl = isApple

@@ -322,6 +322,7 @@ async function fetchForecasts(forceRefresh = false) {
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
           `&hourly=temperature_2m,wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
+          `&daily=sunrise,sunset` +
           `&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
           `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
         const res = await fetch(url);
@@ -348,6 +349,22 @@ async function fetchForecasts(forceRefresh = false) {
   }
 }
 
+function isDaylightBySun(data, isoTime, ms) {
+  const srList = data?.daily?.sunrise;
+  const ssList = data?.daily?.sunset;
+  if (!srList?.length || !ssList?.length) {
+    const hr = Number(isoTime.slice(11, 13));
+    return hr >= 6 && hr <= 21;
+  }
+  const datePart = isoTime.slice(0, 10);
+  const idx = data.daily.time?.indexOf(datePart) ?? -1;
+  if (idx < 0) {
+    const hr = Number(isoTime.slice(11, 13));
+    return hr >= 6 && hr <= 21;
+  }
+  return ms >= isoToLocalMs(srList[idx]) && ms <= isoToLocalMs(ssList[idx]);
+}
+
 function evaluateSpotHourly(spotId) {
   const data = state.forecasts[`${spotId}:${state.model}`];
   if (!data?.hourly) return [];
@@ -363,7 +380,7 @@ function evaluateSpotHourly(spotId) {
       const tmp = h.temperature_2m[i] ?? 0;
       const hr = Number(t.slice(11, 13));
       const ms = isoToLocalMs(t);
-      const inDaylight = hr >= r.hourStart && hr <= r.hourEnd;
+      const inDaylight = isDaylightBySun(data, t, ms);
       const dirOk = directionMatches(dr, r.dirMin, r.dirMax);
       const tide = getTideStatusForTime(ms, r.tideRule);
       const speedOk = sp >= r.minWind;
@@ -467,7 +484,7 @@ function renderSelectedSpotCards() {
           </div>
           ${windHtml}
           <div class="spot-overview-rules">
-            Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · ${String(rules.hourStart).padStart(2, "0")}:00–${String(rules.hourEnd).padStart(2, "0")}:00 · ${tideLabel}
+            Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
           </div>
         </article>
       `;
@@ -632,8 +649,6 @@ function syncSettingsInputs() {
   els.dirPresetSelect.value = r.dirPreset;
   els.dirMinInput.value = r.dirMin;
   els.dirMaxInput.value = r.dirMax;
-  els.hourStartInput.value = r.hourStart;
-  els.hourEndInput.value = r.hourEnd;
   els.tideRuleSelect.value = r.tideRule;
 }
 
@@ -770,14 +785,12 @@ async function init() {
     r.minWind = Number(els.minWindInput.value) || 12;
     r.dirMin = Number(els.dirMinInput.value) || 0;
     r.dirMax = Number(els.dirMaxInput.value) || 360;
-    r.hourStart = Number(els.hourStartInput.value) || 0;
-    r.hourEnd = Number(els.hourEndInput.value) || 23;
     r.tideRule = els.tideRuleSelect.value;
     saveRules();
     renderAll();
   };
 
-  [els.minWindInput, els.hourStartInput, els.hourEndInput, els.tideRuleSelect].forEach((el) =>
+  [els.minWindInput, els.tideRuleSelect].forEach((el) =>
     el.addEventListener("change", onRuleEdit)
   );
   [els.dirMinInput, els.dirMaxInput].forEach((el) =>
