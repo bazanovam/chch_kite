@@ -1443,17 +1443,6 @@
               }
             })
           );
-          const tRes = await fetch("https://api.windguru.cz/v1/tides/spot/6381", { headers });
-          if (tRes.ok) {
-            const tData = await tRes.json();
-            if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
-              tideEvents = tData.extremes.map((e) => ({
-                ms: Date.parse(e.time),
-                type: e.type === "high" ? "H" : "L"
-              }));
-            }
-          }
-          if (tideEvents.length === 0) tideEvents = loadTides(Date.now());
         } else {
           const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
           await Promise.all(
@@ -1468,8 +1457,39 @@
               if (res.ok) forecasts[spot.id] = await res.json();
             })
           );
-          const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
-          tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
+        }
+
+        // Always prefer Windguru live tides for Christchurch (unless a LINZ CSV is saved)
+        const savedLinz = (() => {
+          try {
+            const s = JSON.parse(localStorage.getItem(STORAGE_TIDES_KEY) || "null");
+            return Array.isArray(s?.events) && s.events.length > 0 ? s.events : null;
+          } catch {
+            return null;
+          }
+        })();
+
+        if (savedLinz) {
+          tideEvents = savedLinz;
+        } else {
+          try {
+            const tRes = await fetch("https://api.windguru.cz/v1/tides/spot/6381", {
+              headers: { Authorization: `Bearer ${getWgKey()}` }
+            });
+            if (tRes.ok) {
+              const tData = await tRes.json();
+              if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
+                tideEvents = tData.extremes.map((e) => ({
+                  ms: Date.parse(e.time),
+                  type: e.type === "high" ? "H" : "L"
+                }));
+              }
+            }
+          } catch {}
+          if (tideEvents.length === 0) {
+            const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
+            tideEvents = loadTides(firstTime ? isoMs(firstTime) : Date.now());
+          }
         }
       } finally {
         document.getElementById("testBadge").hidden = !isTestData;

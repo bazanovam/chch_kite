@@ -414,12 +414,33 @@ async function fetchForecasts(forceRefresh = false) {
     );
 
     if (!loadSavedTides()) {
-      const firstForecast = state.forecasts[`${spotIds[0]}:${state.model}`];
-      const startMs = firstForecast?.hourly?.time?.[0]
-        ? isoToLocalMs(firstForecast.hourly.time[0])
-        : Date.now();
-      state.tideEvents = generateApproxTides(startMs, 12);
-      state.tideSourceLabel = "Estimated Lyttelton/Estuary tide cycle (load official LINZ CSV in Settings for exact times)";
+      let loadedWgTides = false;
+      try {
+        const tRes = await fetch("https://api.windguru.cz/v1/tides/spot/6381", {
+          headers: { Authorization: `Bearer ${getWgKey()}` }
+        });
+        if (tRes.ok) {
+          const tData = await tRes.json();
+          if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
+            state.tideEvents = tData.extremes.map((e) => ({
+              ms: Date.parse(e.time),
+              type: e.type === "high" ? "H" : "L"
+            }));
+            state.tideSourceLabel = `Windguru Spot 6381 tides (${state.tideEvents.length} events)`;
+            loadedWgTides = true;
+          }
+        }
+      } catch {
+        // Fallback to estimated tides
+      }
+      if (!loadedWgTides) {
+        const firstForecast = state.forecasts[`${spotIds[0]}:${state.model}`];
+        const startMs = firstForecast?.hourly?.time?.[0]
+          ? isoToLocalMs(firstForecast.hourly.time[0])
+          : Date.now();
+        state.tideEvents = generateApproxTides(startMs, 12);
+        state.tideSourceLabel = "Estimated Lyttelton/Estuary tide cycle (load official LINZ CSV in Settings for exact times)";
+      }
       els.clearTideBtn.hidden = true;
     }
   } catch (err) {
