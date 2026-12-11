@@ -149,6 +149,12 @@
       border-color: rgba(74, 222, 128, 0.35);
     }
 
+    .status-pill.amber {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
     .status-pill.skip {
       background: rgba(239, 68, 68, 0.14);
       color: #f87171;
@@ -253,6 +259,11 @@
     .dot.on {
       background: var(--green);
       box-shadow: 0 0 11px rgba(34, 197, 94, 0.65);
+    }
+
+    .dot.amber {
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
     }
 
     .dot.skip {
@@ -533,6 +544,15 @@
     function dirOk(deg, min, max) {
       if (min === 0 && max === 360) return true;
       return min <= max ? deg >= min && deg <= max : deg >= min || deg <= max;
+    }
+
+    function dirOkWithMargin(deg, min, max, margin) {
+      if (min === 0 && max === 360) return true;
+      const span = min <= max ? max - min : 360 - min + max;
+      if (span + margin * 2 >= 360) return true;
+      const eMin = (min - margin + 360) % 360;
+      const eMax = (max + margin) % 360;
+      return dirOk(deg, eMin, eMax);
     }
 
     function isoMs(iso) {
@@ -834,7 +854,7 @@
       `;
     }
 
-    function renderCityAndTideBar(onCount, totalLoaded) {
+    function renderCityAndTideBar(onCount, amberCount, totalLoaded) {
       const cityGroup = document.getElementById("cityGroup");
       cityGroup.classList.toggle("folded", cityFolded);
       document.getElementById("cityHeaderBtn").setAttribute("aria-expanded", String(!cityFolded));
@@ -849,6 +869,10 @@
         cityDot.className = "dot on";
         cityPill.className = "status-pill on";
         cityPill.textContent = `${onCount}/${totalLoaded} ON`;
+      } else if (amberCount > 0) {
+        cityDot.className = "dot amber";
+        cityPill.className = "status-pill amber";
+        cityPill.textContent = `${amberCount}/${totalLoaded} Close`;
       } else {
         cityDot.className = "dot skip";
         cityPill.className = "status-pill skip";
@@ -873,6 +897,7 @@
       const list = document.getElementById("spotList");
       const uLbl = unitLabel();
       let onCount = 0;
+      let amberCount = 0;
       let totalLoaded = 0;
 
       list.innerHTML = SPOTS.map((spot) => {
@@ -891,9 +916,16 @@
           const tCheck = tideCheck(curMs, r.tideRule);
           const isDay = isDaylightBySun(data, cur.time, curMs);
           const isOn = isDay && cur.wind_speed_10m >= r.minWind && dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax) && tCheck.ok;
+          const isAmber =
+            !isOn &&
+            isDay &&
+            tCheck.ok &&
+            cur.wind_speed_10m >= Math.max(8, r.minWind - 2) &&
+            dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15);
           if (isOn) onCount++;
+          else if (isAmber) amberCount++;
           const rot = (cur.wind_direction_10m + 180) % 360;
-          dotClass = isOn ? "on" : "skip";
+          dotClass = isOn ? "on" : isAmber ? "amber" : "skip";
           const avgStr = convertWind(cur.wind_speed_10m);
           const gustStr = convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m);
 
@@ -992,7 +1024,7 @@
         `;
       }).join("");
 
-      renderCityAndTideBar(onCount, totalLoaded);
+      renderCityAndTideBar(onCount, amberCount, totalLoaded);
 
       list.querySelectorAll(".spot-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
