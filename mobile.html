@@ -275,22 +275,6 @@
       font-weight: 650;
     }
 
-    .embed-frame {
-      width: 100%;
-      height: 195px;
-      border: none;
-      border-radius: 8px;
-      display: block;
-      background: #fff;
-    }
-
-    .wg-mobile-wrap {
-      overflow-x: auto;
-      border-radius: 8px;
-      background: #fff;
-      padding: 4px;
-    }
-
     .spot-list {
       display: flex;
       flex-direction: column;
@@ -1165,80 +1149,6 @@
       `;
     }
 
-    function buildWindyWidgetHtml(city, spot) {
-      if (!spot) return "";
-      const widgetKey = `windy:${city}`;
-      const isOpen = Boolean(openWidgets[widgetKey]);
-      const product =
-        currentModel === "gfs_seamless"
-          ? "gfs"
-          : currentModel === "icon_seamless"
-          ? "icon"
-          : "ecmwf";
-      const metricWind = currentUnit === "ms" ? "m/s" : currentUnit === "kmh" ? "km/h" : "kt";
-      const src =
-        `https://embed.windy.com/embed.html?type=forecast&location=coordinates&detail=true` +
-        `&detailLat=${spot.lat}&detailLon=${spot.lon}&metricWind=${encodeURIComponent(metricWind)}&metricTemp=c&product=${product}`;
-
-      return `
-        <div class="tide-bar">
-          <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
-            <span class="tide-bar-title">Windy Forecast</span>
-            <span class="tide-bar-summary">${product.toUpperCase()} · Tap to ${isOpen ? "hide" : "show"} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
-          </button>
-          <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
-            ${isOpen ? `<iframe class="embed-frame" src="${src}" loading="lazy" title="Windy Forecast"></iframe>` : ""}
-          </div>
-        </div>
-      `;
-    }
-
-    function buildWindguruWidgetHtml(city, spot) {
-      const wgId = spot?.wgSpotId || (city === "Christchurch" ? 6381 : null);
-      if (!wgId) return "";
-      const widgetKey = `windguru:${city}`;
-      const isOpen = Boolean(openWidgets[widgetKey]);
-      return `
-        <div class="tide-bar">
-          <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
-            <span class="tide-bar-title">Windguru Forecast</span>
-            <span class="tide-bar-summary">Spot ${wgId} · Tap to ${isOpen ? "hide" : "show"} <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span></span>
-          </button>
-          <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
-            <div id="wgMount-${city}" class="wg-mobile-wrap" data-wg-id="${wgId}"></div>
-          </div>
-        </div>
-      `;
-    }
-
-    function mountOpenWindguruWidgets() {
-      document.querySelectorAll("[id^='wgMount-']").forEach((mount) => {
-        const city = mount.id.replace("wgMount-", "");
-        if (!openWidgets[`windguru:${city}`]) return;
-        const wgId = mount.dataset.wgId || "6381";
-        const uid = `wg_fwdg_${wgId}_mob`;
-        const placeholder = document.createElement("script");
-        placeholder.id = uid;
-        mount.appendChild(placeholder);
-        const args = [
-          `s=${wgId}`,
-          "m=100",
-          "mw=48",
-          `uid=${uid}`,
-          "wj=knots",
-          "tj=c",
-          "waj=m",
-          "fhours=240",
-          "vt=forecasts",
-          "lng=en",
-          "p=WINDSPD,GUST,SMER,HTSGW,PERPW,DIRPW,TMP,CDC,APCP1s"
-        ];
-        const loader = document.createElement("script");
-        loader.src = "https://www.windguru.cz/js/widget.php?" + args.join("&");
-        mount.appendChild(loader);
-      });
-    }
-
     function renderSpotCard(spot) {
       const uLbl = unitLabel();
       const data = forecasts[spot.id];
@@ -1401,8 +1311,6 @@
           const folded = Boolean(foldedCities[city]);
           const tideHtml = city === "Christchurch" ? buildTideGraphHtml(city, Date.now()) : "";
           const windHtml = buildTodayWindHtml(city, firstData, citySpots[0], Date.now());
-          const windyHtml = buildWindyWidgetHtml(city, citySpots[0]);
-          const wgHtml = buildWindguruWidgetHtml(city, citySpots[0]);
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
@@ -1422,8 +1330,6 @@
               <div class="city-body">
                 ${tideHtml}
                 ${windHtml}
-                ${windyHtml}
-                ${wgHtml}
                 <div class="spot-list">
                   ${cards.map((c) => c.html).join("")}
                 </div>
@@ -1456,8 +1362,6 @@
           render();
         });
       });
-
-      mountOpenWindguruWidgets();
     }
 
     async function loadAll() {
