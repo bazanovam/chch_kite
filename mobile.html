@@ -581,8 +581,8 @@
     const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
 
     let openSpotId = null;
-    const foldedCities = {};
-    const openWidgets = {}; // e.g. "tide:Christchurch": true, "wind:Christchurch": true
+    const expandedCities = {};
+    const openWidgets = {}; // e.g. "forecast:Christchurch": true
     let tideEventsByCity = {};
     let isTestData = false;
     let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "wg:mix";
@@ -1091,7 +1091,7 @@
     }
 
     function buildForecastTileHtml(city, data, spot, nowMs) {
-      const tideObj = buildCompactTideSvg(city, nowMs);
+      const tideObj = city === "Lincoln" ? null : buildCompactTideSvg(city, nowMs);
       let windLine = "—";
       let windSvg = "";
 
@@ -1208,7 +1208,7 @@
       return `
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
-            <span class="fc-one-left">${tideObj?.tideLine || "—"}</span>
+            <span class="fc-one-left">${tideObj ? tideObj.tideLine : `<span style="color:var(--muted)">Freshwater lake</span>`}</span>
             <span class="fc-one-right">${windLine}</span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
@@ -1366,7 +1366,7 @@
               ? `<span class="sun-pair">${sunriseSvg()}${sr.slice(11, 16)}</span><span class="sun-pair">${sunsetSvg()}${ss.slice(11, 16)}</span>`
               : "";
 
-          const folded = Boolean(foldedCities[city]);
+          const folded = !expandedCities[city];
           const forecastTileHtml = buildForecastTileHtml(city, firstData, citySpots[0], Date.now());
 
           return `
@@ -1398,7 +1398,7 @@
       container.querySelectorAll(".city-row").forEach((btn) => {
         btn.addEventListener("click", () => {
           const c = btn.dataset.city;
-          foldedCities[c] = !foldedCities[c];
+          expandedCities[c] = !expandedCities[c];
           render();
         });
       });
