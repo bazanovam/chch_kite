@@ -1852,6 +1852,26 @@
             tideEventsByCity.Christchurch = loadTides(firstTime ? isoMs(firstTime) : Date.now());
           }
         }
+
+        // Apply live Christchurch weather from Scott Park (mpyc.nz) if fresh
+        try {
+          const liveRes = await fetch(`chch_live.json?t=${Date.now()}`);
+          if (liveRes.ok) {
+            const live = await liveRes.json();
+            const ageMs = live.updatedAt ? Date.now() - Date.parse(live.updatedAt) : Infinity;
+            if (ageMs >= -5 * 60 * 1000 && ageMs <= 2 * 3600 * 1000) {
+              for (const spot of SPOTS) {
+                if ((spot.city || "Christchurch") !== "Christchurch") continue;
+                const cur = forecasts[spot.id]?.current;
+                if (!cur) continue;
+                if (live.tempC != null) cur.temperature_2m = live.tempC;
+                if (live.windKn != null) cur.wind_speed_10m = live.windKn;
+                if (live.gustKn != null) cur.wind_gusts_10m = live.gustKn;
+                if (live.dirDeg != null) cur.wind_direction_10m = live.dirDeg;
+              }
+            }
+          }
+        } catch {}
       } finally {
         document.getElementById("testBadge").hidden = !isTestData;
         render();
