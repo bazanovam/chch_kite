@@ -204,11 +204,53 @@
       border-radius: 14px;
       padding: 10px 14px;
       display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .city-top {
+      width: 100%;
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      cursor: pointer;
-      text-align: left;
+    }
+
+    .city-extra {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 184, 218, 0.16);
+    }
+
+    .city-extra-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .city-updated {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .city-wind {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      font-size: 0.84rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .city-left {
@@ -264,6 +306,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .city-fav-btn {
@@ -287,7 +330,6 @@
       border-color: rgba(251, 191, 36, 0.4);
       background: rgba(251, 191, 36, 0.12);
     }
-      flex-shrink: 0;
     }
 
     .status-pill {
@@ -931,6 +973,8 @@
     for (const c of favCities) expandedCities[c] = true;
     const openWidgets = {}; // e.g. "forecast:Christchurch": true
     let tideEventsByCity = {};
+    let forecastUpdatedMs = null;
+    let chchLiveUpdatedMs = null;
     let isTestData = false;
     const VALID_MODELS = new Set(["wg:mix", "wg:gfs", "wg:ifs", "wg:icon"]);
     const savedModel = localStorage.getItem(STORAGE_MODEL_KEY);
@@ -1626,7 +1670,7 @@
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
             <span class="fc-one-left">${tideObj ? tideObj.tideLine : `<span style="color:var(--muted)">Freshwater lake</span>`}</span>
-            <span class="fc-one-right">${windLine}</span>
+            <span class="fc-one-right" style="color:var(--muted);font-size:0.74rem;font-weight:600;">${isOpen ? "Hide graphs ▴" : "Wind & tide graphs ▾"}</span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
             ${windSvg}
@@ -1799,23 +1843,46 @@
           const folded = !expandedCities[city];
           const isFav = favCities.includes(city);
           const forecastTileHtml = buildForecastTileHtml(city, firstData, citySpots, Date.now());
+          const uLbl = unitLabel();
+          let cityWindHtml = `<span class="city-wind" style="color:var(--muted)">—</span>`;
+          if (firstCur?.wind_speed_10m != null) {
+            const avgKn = firstCur.wind_speed_10m;
+            const gustKn = firstCur.wind_gusts_10m ?? avgKn;
+            cityWindHtml = `<span class="city-wind"><span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.08rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span></span> <span>${uLbl} ${degToCard(firstCur.wind_direction_10m)}</span>${windCompassSvg(firstCur.wind_direction_10m, 16)}</span>`;
+          }
+
+          const updMs = city === "Christchurch" && chchLiveUpdatedMs ? chchLiveUpdatedMs : forecastUpdatedMs;
+          const updLabel = city === "Christchurch" && chchLiveUpdatedMs ? "Live" : "Updated";
+          const updatedHtml = updMs ? `<span class="city-updated">${updLabel} ${fmtHHMM(updMs)}</span>` : "";
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
               <div class="city-row" role="button" tabindex="0" data-city="${city}" aria-expanded="${!folded}">
-                <span class="city-left">
-                  <span class="dot ${cityDotClass}"></span>
-                  <span class="city-title">${city}</span>
-                </span>
-                <span class="city-right">
-                  <span class="city-weather">${weatherHtml}</span>
-                  <span class="city-sun">${sunHtml}</span>
-                  <button class="city-fav-btn ${isFav ? "active" : ""}" type="button" data-fav-city="${city}" aria-label="${isFav ? `Unfavorite ${city}` : `Favorite ${city}`}" title="${isFav ? "Remove favorite" : "Favorite (auto-unfold)"}">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                    </svg>
-                  </button>
-                </span>
+                <div class="city-top">
+                  <span class="city-left">
+                    <span class="dot ${cityDotClass}"></span>
+                    <span class="city-title">${city}</span>
+                  </span>
+                  <span class="city-right">
+                    ${cityWindHtml}
+                    <button class="city-fav-btn ${isFav ? "active" : ""}" type="button" data-fav-city="${city}" aria-label="${isFav ? `Unfavorite ${city}` : `Favorite ${city}`}" title="${isFav ? "Remove favorite" : "Favorite (auto-unfold)"}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                      </svg>
+                    </button>
+                  </span>
+                </div>
+                ${
+                  folded
+                    ? ""
+                    : `<div class="city-extra">
+                        <span class="city-extra-left">
+                          <span class="city-weather">${weatherHtml}</span>
+                          <span class="city-sun">${sunHtml}</span>
+                        </span>
+                        ${updatedHtml}
+                      </div>`
+                }
               </div>
               <div class="city-body">
                 ${forecastTileHtml}
@@ -1888,7 +1955,10 @@
         if (!hasCustomKey) {
           try {
             const cRes = await fetch(`forecasts.json?t=${Date.now()}`);
-            if (cRes.ok) cachedStatic = await cRes.json();
+            if (cRes.ok) {
+              cachedStatic = await cRes.json();
+              if (cachedStatic?.updatedAt) forecastUpdatedMs = Date.parse(cachedStatic.updatedAt);
+            }
           } catch {}
         }
 
@@ -2017,6 +2087,7 @@
             const live = await liveRes.json();
             const ageMs = live.updatedAt ? Date.now() - Date.parse(live.updatedAt) : Infinity;
             if (ageMs >= -5 * 60 * 1000 && ageMs <= 2 * 3600 * 1000) {
+              chchLiveUpdatedMs = live.epoch ? live.epoch * 1000 : Date.parse(live.updatedAt);
               for (const spot of SPOTS) {
                 if ((spot.city || "Christchurch") !== "Christchurch") continue;
                 const cur = forecasts[spot.id]?.current;
