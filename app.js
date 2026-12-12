@@ -1,21 +1,12 @@
 let SPOTS = [];
 
-const DIR_PRESETS = {
-  eastish: [60, 120],
-  northish: [315, 45],
-  nw: [285, 345],
-  swish: [195, 260],
-  westish: [240, 300],
-  ne_e: [30, 100],
-  any: [0, 360]
-};
-
 const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
 const STORAGE_RULES_KEY = "chch_kite_rules_v1";
 const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v1";
-const STORAGE_WG_HIDDEN_KEY = "chch_kite_wg_hidden_v1";
+const STORAGE_MODEL_KEY = "chch_kite_model_v2";
 const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
 const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
+const VALID_MODELS = new Set(["wg:mix", "wg:gfs", "wg:ifs", "wg:icon"]);
 
 function loadInitialRulesBySpot() {
   const base = {};
@@ -25,9 +16,7 @@ function loadInitialRulesBySpot() {
     for (const s of SPOTS) {
       if (saved[s.id]) base[s.id] = { ...s.defaults, ...saved[s.id] };
     }
-  } catch {
-    // Ignore invalid storage
-  }
+  } catch {}
   return base;
 }
 
@@ -38,58 +27,33 @@ function loadInitialSelectedSpots() {
       const valid = saved.filter((id) => SPOTS.some((s) => s.id === id));
       if (valid.length > 0) return valid;
     }
-  } catch {
-    // Ignore invalid storage
-  }
-  return ["estuary"];
+  } catch {}
+  return SPOTS.map((s) => s.id);
 }
 
+const savedModel = localStorage.getItem(STORAGE_MODEL_KEY);
 const state = {
-  activeView: "windows",
   selectedSpotIds: [],
   hourlySpotId: "estuary",
-  settingsSpotId: "estuary",
-  model: "wg:mix",
+  model: VALID_MODELS.has(savedModel) ? savedModel : "wg:mix",
   rulesBySpot: {},
-  forecasts: {}, // key `${spotId}:${model}` -> Open-Meteo JSON
-  tideEvents: null,
-  tideSourceLabel: ""
+  forecasts: {}, // key `${spotId}:${model}`
+  tideEventsByCity: {}
 };
 
 const els = {
-  navWindowsBtn: document.getElementById("navWindowsBtn"),
-  navSettingsBtn: document.getElementById("navSettingsBtn"),
-  windowsView: document.getElementById("windowsView"),
-  settingsView: document.getElementById("settingsView"),
   modelSelect: document.getElementById("modelSelect"),
   refreshBtn: document.getElementById("refreshBtn"),
   allSpotsCheckbox: document.getElementById("allSpotsCheckbox"),
   spotCheckboxes: document.getElementById("spotCheckboxes"),
+  cityGraphsGrid: document.getElementById("cityGraphsGrid"),
   selectedSpotsGrid: document.getElementById("selectedSpotsGrid"),
   includeBorderlineToggle: document.getElementById("includeBorderlineToggle"),
   sessionsSummary: document.getElementById("sessionsSummary"),
   sessionsGrid: document.getElementById("sessionsGrid"),
   hourlySpotTabs: document.getElementById("hourlySpotTabs"),
   daylightOnlyToggle: document.getElementById("daylightOnlyToggle"),
-  forecastBody: document.getElementById("forecastBody"),
-  settingsSpotSelect: document.getElementById("settingsSpotSelect"),
-  resetRulesBtn: document.getElementById("resetRulesBtn"),
-  minWindInput: document.getElementById("minWindInput"),
-  dirPresetSelect: document.getElementById("dirPresetSelect"),
-  dirMinInput: document.getElementById("dirMinInput"),
-  dirMaxInput: document.getElementById("dirMaxInput"),
-  hourStartInput: document.getElementById("hourStartInput"),
-  hourEndInput: document.getElementById("hourEndInput"),
-  tideRuleSelect: document.getElementById("tideRuleSelect"),
-  tideSourceInfo: document.getElementById("tideSourceInfo"),
-  linzCsvInput: document.getElementById("linzCsvInput"),
-  clearTideBtn: document.getElementById("clearTideBtn"),
-  wgApiKeyInput: document.getElementById("wgApiKeyInput"),
-  saveWgKeyBtn: document.getElementById("saveWgKeyBtn"),
-  toggleWindguruBtn: document.getElementById("toggleWindguruBtn"),
-  windguruBody: document.getElementById("windguruBody"),
-  windguruHeader: document.getElementById("windguruHeader"),
-  wgMount: document.getElementById("wgMount")
+  forecastBody: document.getElementById("forecastBody")
 };
 
 function getSpot(id) {
@@ -100,144 +64,108 @@ function getRules(spotId) {
   return state.rulesBySpot[spotId] || getSpot(spotId).defaults;
 }
 
-function saveRules() {
-  localStorage.setItem(STORAGE_RULES_KEY, JSON.stringify(state.rulesBySpot));
-}
-
 function saveSelectedSpots() {
   localStorage.setItem(STORAGE_SELECTED_KEY, JSON.stringify(state.selectedSpotIds));
 }
 
 function degToCardinal(deg) {
   const dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-  return dirs[Math.round(deg / 22.5) % 16];
+  return dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
 }
 
 function directionMatches(deg, minDeg, maxDeg) {
-  if (minDeg === 0 && maxDeg === 360) return true;
-  if (minDeg <= maxDeg) return deg >= minDeg && deg <= maxDeg;
-  return deg >= minDeg || deg <= maxDeg;
+  const d = ((deg % 360) + 360) % 360;
+  if (minDeg <= maxDeg) return d >= minDeg && d <= maxDeg;
+  return d >= minDeg || d <= maxDeg;
+}
+
+function directionMatchesMargin(deg, minDeg, maxDeg, margin) {
+  return directionMatches(deg, (minDeg - margin + 360) % 360, (maxDeg + margin) % 360);
 }
 
 function windChipClass(knots) {
-  if (knots < 12) return "w-light";
-  if (knots < 18) return "w-mod";
-  if (knots < 25) return "w-strong";
-  return "w-nuclear";
+  if (knots >= 15) return "wind-strong";
+  if (knots >= 12) return "wind-go";
+  if (knots >= 10) return "wind-border";
+  return "wind-light";
+}
+
+function wgWindColor(kn) {
+  const stops = [
+    [0, [148, 163, 184]],
+    [5, [103, 232, 249]],
+    [10, [74, 222, 128]],
+    [15, [22, 163, 74]],
+    [20, [250, 204, 21]],
+    [25, [249, 115, 22]],
+    [30, [239, 68, 68]],
+    [35, [217, 70, 239]],
+    [45, [147, 51, 234]]
+  ];
+  const v = Math.max(0, Math.min(45, kn || 0));
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [k1, c1] = stops[i];
+    const [k2, c2] = stops[i + 1];
+    if (v <= k2) {
+      const t = (v - k1) / (k2 - k1);
+      const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+      const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+      const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+  }
+  return "rgb(147, 51, 234)";
 }
 
 function formatDayHour(isoStr) {
   const [datePart, timePart] = isoStr.split("T");
-  const [y, m, d] = datePart.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const dayName = dt.toLocaleDateString("en-NZ", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-  return { dayName, time: timePart.slice(0, 5), datePart };
+  const d = new Date(`${datePart}T12:00:00`);
+  const dayName = d.toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" });
+  return { dayName, time: timePart.slice(0, 5) };
 }
 
 function isoToLocalMs(isoStr) {
-  return Date.parse(isoStr + ":00+13:00");
+  return Date.parse(`${isoStr}+13:00`);
 }
 
 function formatTimeHHMM(ms) {
   return new Date(ms).toLocaleTimeString("en-NZ", {
+    timeZone: "Pacific/Auckland",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
-    timeZone: "Pacific/Auckland"
+    hour12: false
   });
 }
 
-// --- Tide Logic ---
 function generateApproxTides(startMs, days = 12) {
   const anchorHighMs = Date.parse("2026-12-09T17:45:00+13:00");
   const halfCycleMs = 6.21028 * 3600 * 1000;
   const endMs = startMs + days * 24 * 3600 * 1000;
   const events = [];
-
-  let idx = Math.floor((startMs - anchorHighMs) / halfCycleMs) - 2;
+  let n = Math.floor((startMs - 12 * 3600 * 1000 - anchorHighMs) / halfCycleMs);
   while (true) {
-    const ms = anchorHighMs + idx * halfCycleMs;
-    if (ms > endMs + halfCycleMs) break;
-    if (ms >= startMs - halfCycleMs) {
-      events.push({ ms, type: Math.abs(idx) % 2 === 0 ? "H" : "L" });
+    const ms = anchorHighMs + n * halfCycleMs;
+    if (ms > endMs) break;
+    if (ms >= startMs - 12 * 3600 * 1000) {
+      events.push({ ms, type: Math.abs(n) % 2 === 0 ? "H" : "L" });
     }
-    idx++;
+    n++;
   }
   return events;
 }
 
-function parseLinzCsv(text) {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const rawEvents = [];
-
-  for (const line of lines) {
-    if (/^(day|date|month|year|station)/i.test(line)) continue;
-    const cols = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-    if (cols.length < 3) continue;
-
-    let year, month, day, startIdx;
-    if (/^\d{1,2}$/.test(cols[0]) && /^\d{1,2}$/.test(cols[1]) && /^\d{4}$/.test(cols[2])) {
-      day = Number(cols[0]);
-      month = Number(cols[1]);
-      year = Number(cols[2]);
-      startIdx = 3;
-    } else if (/^\d{4}-\d{2}-\d{2}$/.test(cols[0])) {
-      const parts = cols[0].split("-").map(Number);
-      year = parts[0];
-      month = parts[1];
-      day = parts[2];
-      startIdx = 1;
-    } else {
-      continue;
-    }
-
-    const mm = String(month).padStart(2, "0");
-    const dd = String(day).padStart(2, "0");
-
-    for (let i = startIdx; i + 1 < cols.length; i += 2) {
-      const timeStr = cols[i];
-      const heightStr = cols[i + 1];
-      if (!/^\d{1,2}:\d{2}$/.test(timeStr)) continue;
-      const hhmm = timeStr.padStart(5, "0");
-      const height = parseFloat(heightStr);
-      const ms = Date.parse(`${year}-${mm}-${dd}T${hhmm}:00+13:00`);
-      if (!Number.isNaN(ms) && !Number.isNaN(height)) {
-        rawEvents.push({ ms, height });
-      }
-    }
-  }
-
-  rawEvents.sort((a, b) => a.ms - b.ms);
-  return rawEvents.map((ev, i) => {
-    const prev = rawEvents[i - 1];
-    const next = rawEvents[i + 1];
-    let type = "H";
-    if (prev && next) {
-      type = ev.height >= prev.height && ev.height >= next.height ? "H" : "L";
-    } else if (prev) {
-      type = ev.height >= prev.height ? "H" : "L";
-    } else if (next) {
-      type = ev.height >= next.height ? "H" : "L";
-    }
-    return { ms: ev.ms, type, height: ev.height };
-  });
-}
-
 function loadSavedTides() {
   try {
-    const raw = localStorage.getItem(STORAGE_TIDES_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed.events) && parsed.events.length > 0) {
-      state.tideEvents = parsed.events;
-      state.tideSourceLabel = `LINZ CSV loaded (${parsed.events.length} tide events)`;
-      els.clearTideBtn.hidden = false;
-      return true;
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return false;
+    const saved = JSON.parse(localStorage.getItem(STORAGE_TIDES_KEY) || "null");
+    if (saved && Array.isArray(saved.events) && saved.events.length > 0) return saved.events;
+  } catch {}
+  return null;
+}
+
+function getCityTides(city = "Christchurch") {
+  if (state.tideEventsByCity[city]?.length) return state.tideEventsByCity[city];
+  if (state.tideEventsByCity.Christchurch?.length) return state.tideEventsByCity.Christchurch;
+  return generateApproxTides(Date.now(), 12);
 }
 
 function fmtDuration(ms) {
@@ -247,8 +175,8 @@ function fmtDuration(ms) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function getTideStatusForTime(ms, rule) {
-  const events = state.tideEvents || [];
+function getTideStatusForTime(ms, rule, city = "Christchurch") {
+  const events = getCityTides(city);
   const threeHrsMs = 3 * 3600 * 1000;
   const twoHrsMs = 2 * 3600 * 1000;
   let nextHigh = null;
@@ -256,9 +184,7 @@ function getTideStatusForTime(ms, rule) {
   let aroundHigh = null;
 
   for (const ev of events) {
-    if (ev.type === "H" && Math.abs(ev.ms - ms) <= twoHrsMs && !aroundHigh) {
-      aroundHigh = ev;
-    }
+    if (ev.type === "H" && Math.abs(ev.ms - ms) <= twoHrsMs && !aroundHigh) aroundHigh = ev;
     if (ev.ms >= ms - 15 * 60 * 1000) {
       if (ev.type === "H" && !nextHigh) nextHigh = ev;
       if (ev.type === "L" && !nextLow) nextLow = ev;
@@ -302,7 +228,8 @@ function getTideStatusForTime(ms, rule) {
     else if (nextHigh) countdown = `opens in ${fmtDuration(nextHigh.ms - twoHrsMs - ms)}`;
   }
 
-  return { ok, label, countdown };
+  const incoming = nextHigh && nextLow ? nextHigh.ms < nextLow.ms : Boolean(nextHigh);
+  return { ok, label, countdown, incoming };
 }
 
 function getWgKey() {
@@ -376,17 +303,28 @@ async function fetchForecasts(forceRefresh = false) {
   els.refreshBtn.disabled = true;
   els.refreshBtn.textContent = "Loading…";
 
-  const isWg = state.model.startsWith("wg:");
-  const modelParam = state.model !== "best_match" ? `&models=${encodeURIComponent(state.model)}` : "";
-
   try {
-    await Promise.all(
-      spotIds.map(async (spotId) => {
-        const key = `${spotId}:${state.model}`;
-        if (!forceRefresh && state.forecasts[key]) return;
-        const spot = getSpot(spotId);
-        if (isWg) {
-          const wgModel = state.model.slice(3);
+    const wgModel = state.model.slice(3);
+    let cachedStatic = null;
+    if (!localStorage.getItem(STORAGE_WG_KEY)) {
+      try {
+        const cRes = await fetch(`forecasts.json?t=${Date.now()}`);
+        if (cRes.ok) cachedStatic = await cRes.json();
+      } catch {}
+    }
+
+    const staticModelData = cachedStatic?.models?.[wgModel];
+    if (staticModelData && spotIds.every((id) => staticModelData[id])) {
+      for (const spotId of spotIds) {
+        const norm = normalizeWindguruResponse(staticModelData[spotId]);
+        if (norm) state.forecasts[`${spotId}:${state.model}`] = norm;
+      }
+    } else {
+      await Promise.all(
+        spotIds.map(async (spotId) => {
+          const key = `${spotId}:${state.model}`;
+          if (!forceRefresh && state.forecasts[key]) return;
+          const spot = getSpot(spotId);
           const wgId = spot.wgSpotId || ((spot.city || "Christchurch") === "Christchurch" && !spot.wgUsePoint ? 6381 : null);
           const url = wgId
             ? wgModel === "mix"
@@ -399,50 +337,66 @@ async function fetchForecasts(forceRefresh = false) {
           if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);
           const norm = normalizeWindguruResponse(await res.json());
           if (norm) state.forecasts[key] = norm;
-        } else {
-          const url =
-            `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}` +
-            `&hourly=temperature_2m,wind_direction_10m,wind_speed_10m,wind_gusts_10m` +
-            `&daily=sunrise,sunset` +
-            `&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
-            `&wind_speed_unit=kn&timezone=Pacific%2FAuckland&forecast_days=10${modelParam}`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`${spot.name}: HTTP ${res.status}`);
-          state.forecasts[key] = await res.json();
-        }
-      })
-    );
+        })
+      );
+    }
 
-    if (!loadSavedTides()) {
-      let loadedWgTides = false;
-      try {
-        const tRes = await fetch("https://api.windguru.cz/v1/tides/spot/6381", {
-          headers: { Authorization: `Bearer ${getWgKey()}` }
-        });
-        if (tRes.ok) {
-          const tData = await tRes.json();
-          if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
-            state.tideEvents = tData.extremes.map((e) => ({
-              ms: Date.parse(e.time),
-              type: e.type === "high" ? "H" : "L"
-            }));
-            state.tideSourceLabel = `Windguru Spot 6381 tides (${state.tideEvents.length} events)`;
-            loadedWgTides = true;
+    const savedLinz = loadSavedTides();
+    if (savedLinz) {
+      state.tideEventsByCity.Christchurch = savedLinz;
+      state.tideEventsByCity.Auckland = savedLinz;
+    } else if (cachedStatic?.tides?.Christchurch?.extremes?.length) {
+      for (const [city, tData] of Object.entries(cachedStatic.tides)) {
+        if (Array.isArray(tData?.extremes) && tData.extremes.length > 0) {
+          state.tideEventsByCity[city] = tData.extremes.map((e) => ({
+            ms: Date.parse(e.time),
+            type: e.type === "high" ? "H" : "L"
+          }));
+        }
+      }
+    } else {
+      const headers = { Authorization: `Bearer ${getWgKey()}` };
+      await Promise.all(
+        [
+          { city: "Christchurch", spotId: 6381 },
+          { city: "Auckland", spotId: 25739 }
+        ].map(async ({ city, spotId }) => {
+          try {
+            const tRes = await fetch(`https://api.windguru.cz/v1/tides/spot/${spotId}`, { headers });
+            if (tRes.ok) {
+              const tData = await tRes.json();
+              if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
+                state.tideEventsByCity[city] = tData.extremes.map((e) => ({
+                  ms: Date.parse(e.time),
+                  type: e.type === "high" ? "H" : "L"
+                }));
+              }
+            }
+          } catch {}
+        })
+      );
+    }
+
+    // Apply live Christchurch weather from Scott Park (mpyc.nz) if fresh
+    try {
+      const liveRes = await fetch(`chch_live.json?t=${Date.now()}`);
+      if (liveRes.ok) {
+        const live = await liveRes.json();
+        const ageMs = live.updatedAt ? Date.now() - Date.parse(live.updatedAt) : Infinity;
+        if (ageMs >= -5 * 60 * 1000 && ageMs <= 2 * 3600 * 1000) {
+          for (const spotId of spotIds) {
+            const spot = getSpot(spotId);
+            if ((spot.city || "Christchurch") !== "Christchurch") continue;
+            const cur = state.forecasts[`${spotId}:${state.model}`]?.current;
+            if (!cur) continue;
+            if (live.tempC != null) cur.temperature_2m = live.tempC;
+            if (live.windKn != null) cur.wind_speed_10m = live.windKn;
+            if (live.gustKn != null) cur.wind_gusts_10m = live.gustKn;
+            if (live.dirDeg != null) cur.wind_direction_10m = live.dirDeg;
           }
         }
-      } catch {
-        // Fallback to estimated tides
       }
-      if (!loadedWgTides) {
-        const firstForecast = state.forecasts[`${spotIds[0]}:${state.model}`];
-        const startMs = firstForecast?.hourly?.time?.[0]
-          ? isoToLocalMs(firstForecast.hourly.time[0])
-          : Date.now();
-        state.tideEvents = generateApproxTides(startMs, 12);
-        state.tideSourceLabel = "Estimated Lyttelton/Estuary tide cycle (load official LINZ CSV in Settings for exact times)";
-      }
-      els.clearTideBtn.hidden = true;
-    }
+    } catch {}
   } catch (err) {
     els.sessionsSummary.textContent = `Error fetching forecast: ${err.message}`;
   } finally {
@@ -453,72 +407,324 @@ async function fetchForecasts(forceRefresh = false) {
 }
 
 function isDaylightBySun(data, isoTime, ms) {
-  const srList = data?.daily?.sunrise;
-  const ssList = data?.daily?.sunset;
-  if (!srList?.length || !ssList?.length) {
-    const hr = Number(isoTime.slice(11, 13));
-    return hr >= 6 && hr <= 21;
+  const day = isoTime.slice(0, 10);
+  const dates = data?.daily?.time || [];
+  const idx = dates.indexOf(day);
+  if (idx >= 0 && data.daily.sunrise?.[idx] && data.daily.sunset?.[idx]) {
+    const sr = isoToLocalMs(data.daily.sunrise[idx]);
+    const ss = isoToLocalMs(data.daily.sunset[idx]);
+    return ms >= sr && ms <= ss;
   }
-  const datePart = isoTime.slice(0, 10);
-  const idx = data.daily.time?.indexOf(datePart) ?? -1;
-  if (idx < 0) {
-    const hr = Number(isoTime.slice(11, 13));
-    return hr >= 6 && hr <= 21;
-  }
-  return ms >= isoToLocalMs(srList[idx]) && ms <= isoToLocalMs(ssList[idx]);
+  const hr = Number(isoTime.slice(11, 13));
+  return hr >= 6 && hr <= 21;
 }
 
+// --- Evaluation ---
 function evaluateSpotHourly(spotId) {
   const data = state.forecasts[`${spotId}:${state.model}`];
-  if (!data?.hourly) return [];
-  const r = getRules(spotId);
-  const h = data.hourly;
+  if (!data?.hourly?.time) return [];
 
-  return h.time
-    .map((t, i) => {
-      const sp = h.wind_speed_10m[i];
-      const dr = h.wind_direction_10m[i];
-      if (sp == null || dr == null) return null;
-      const gu = h.wind_gusts_10m[i] ?? sp;
-      const tmp = h.temperature_2m[i] ?? 0;
-      const hr = Number(t.slice(11, 13));
-      const ms = isoToLocalMs(t);
-      const inDaylight = isDaylightBySun(data, t, ms);
-      const dirOk = directionMatches(dr, r.dirMin, r.dirMax);
-      const tide = getTideStatusForTime(ms, r.tideRule);
-      const speedOk = sp >= r.minWind;
-      const borderlineSpeed = sp >= Math.max(8, r.minWind - 2) && sp < r.minWind;
+  const spot = getSpot(spotId);
+  const city = spot.city || "Christchurch";
+  const rules = getRules(spotId);
+  const { time, temperature_2m, wind_direction_10m, wind_speed_10m, wind_gusts_10m } = data.hourly;
+  const nowMs = Date.now();
+  const rows = [];
 
-      const isGood = inDaylight && dirOk && tide.ok && speedOk;
-      const isBorderline = !isGood && inDaylight && dirOk && tide.ok && borderlineSpeed;
+  for (let i = 0; i < time.length; i++) {
+    const t = time[i];
+    const ms = isoToLocalMs(t);
+    if (ms < nowMs - 3600 * 1000) continue;
 
-      return { spotId, t, hr, ms, sp, gu, dr, tmp, inDaylight, dirOk, tide, isGood, isBorderline };
+    const hr = Number(t.slice(11, 13));
+    const inDaylight = isDaylightBySun(data, t, ms);
+    const sp = wind_speed_10m[i];
+    const gu = wind_gusts_10m[i] ?? sp;
+    const dr = wind_direction_10m[i];
+    const tmp = temperature_2m[i] ?? 0;
+
+    if (sp == null || dr == null) continue;
+
+    const dirOk = directionMatches(dr, rules.dirMin, rules.dirMax);
+    const dirClose = !dirOk && directionMatchesMargin(dr, rules.dirMin, rules.dirMax, 15);
+    const windOk = sp >= rules.minWind;
+    const windBorder = !windOk && sp >= Math.max(8, rules.minWind - 2);
+    const tide = getTideStatusForTime(ms, rules.tideRule, city);
+
+    const isGood = inDaylight && dirOk && windOk && tide.ok;
+    const isBorderline = !isGood && inDaylight && tide.ok && (dirOk || dirClose) && (windOk || windBorder);
+
+    rows.push({ t, ms, hr, inDaylight, sp, gu, dr, tmp, dirOk, windOk, tide, isGood, isBorderline });
+  }
+  return rows;
+}
+
+// --- City Wind & Tide Graphs ---
+function buildTideSvg(city, nowMs) {
+  const hasTides = city !== "Lincoln";
+  if (!hasTides) return null;
+
+  const events = getCityTides(city);
+  const startMs = nowMs - 2 * 3600 * 1000;
+  const endMs = nowMs + 27 * 3600 * 1000;
+  const spanMs = endMs - startMs;
+  const W = 360;
+  const H = 56;
+  const midY = 28;
+  const amp = 13;
+  const xFor = (ms) => ((ms - startMs) / spanMs) * W;
+
+  function valAt(ms) {
+    for (let i = 0; i < events.length - 1; i++) {
+      const a = events[i];
+      const b = events[i + 1];
+      if (ms >= a.ms && ms <= b.ms) {
+        const u = (ms - a.ms) / (b.ms - a.ms);
+        const va = a.type === "H" ? 1 : -1;
+        const vb = b.type === "H" ? 1 : -1;
+        return va + (vb - va) * ((1 - Math.cos(Math.PI * u)) / 2);
+      }
+    }
+    return 0;
+  }
+
+  const pts = [];
+  for (let i = 0; i <= 120; i++) {
+    const ms = startMs + (spanMs * i) / 120;
+    pts.push({ x: xFor(ms), y: midY - valAt(ms) * amp });
+  }
+
+  const curveD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaD = `${curveD} L${W},${midY} L0,${midY} Z`;
+  const nowX = xFor(nowMs);
+  const nowY = midY - valAt(nowMs) * amp;
+  const nowTide = getTideStatusForTime(nowMs, "any", city);
+
+  let tideState = "Med";
+  for (let i = 0; i < events.length - 1; i++) {
+    const a = events[i];
+    const b = events[i + 1];
+    if (nowMs >= a.ms && nowMs <= b.ms) {
+      const u = (nowMs - a.ms) / (b.ms - a.ms);
+      if (a.type === "L" && b.type === "H") {
+        if (u < 0.2) tideState = "Low";
+        else if (u < 0.55) tideState = "Med";
+        else if (u < 0.85) tideState = "Pre-high";
+        else tideState = "High";
+      } else {
+        if (u < 0.2) tideState = "High";
+        else if (u < 0.55) tideState = "Med";
+        else if (u < 0.85) tideState = "Pre-low";
+        else tideState = "Low";
+      }
+      break;
+    }
+  }
+
+  const nextTwo = events.filter((ev) => ev.ms >= nowMs - 10 * 60 * 1000).slice(0, 2);
+  const nextSummary = nextTwo
+    .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "H:" : "L:"} ${formatTimeHHMM(ev.ms)}</span>`)
+    .join(" ");
+  const dirColor = nowTide.incoming ? "#38bdf8" : "#f59e0b";
+  const tideLine = `<span style="color:var(--muted)">Tide:</span> <span style="color:${dirColor}">${tideState} ${nowTide.incoming ? "↑" : "↓"}</span> ${nextSummary || "—"}`;
+
+  const labelsHtml = events
+    .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
+    .map((ev) => {
+      const x = Math.min(W - 18, Math.max(18, xFor(ev.ms)));
+      const isH = ev.type === "H";
+      const y = isH ? midY - amp - 4 : midY + amp + 11;
+      const color = isH ? "#86efac" : "#fca5a5";
+      return `<text x="${x.toFixed(1)}" y="${y}" text-anchor="middle" fill="${color}" font-size="10" font-weight="700" font-family="-apple-system, sans-serif">${formatTimeHHMM(ev.ms)}</text>`;
     })
-    .filter(Boolean);
+    .join("");
+
+  const svgHtml = `
+    <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
+      <defs>
+        <linearGradient id="tideGreen-${city}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
+          <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06"/>
+        </linearGradient>
+        <linearGradient id="tideRed-${city}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06"/>
+          <stop offset="100%" stop-color="#ef4444" stop-opacity="0.65"/>
+        </linearGradient>
+        <clipPath id="aboveMid-${city}"><rect x="0" y="0" width="${W}" height="${midY}"/></clipPath>
+        <clipPath id="belowMid-${city}"><rect x="0" y="${midY}" width="${W}" height="${H - midY}"/></clipPath>
+      </defs>
+      <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,184,218,0.2)" stroke-width="1"/>
+      <path d="${areaD}" fill="url(#tideGreen-${city})" clip-path="url(#aboveMid-${city})"/>
+      <path d="${areaD}" fill="url(#tideRed-${city})" clip-path="url(#belowMid-${city})"/>
+      <path d="${curveD}" fill="none" stroke="#e8f1fa" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="${nowX.toFixed(1)}" y1="2" x2="${nowX.toFixed(1)}" y2="${H - 2}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.4" fill="#38bdf8" stroke="#0d1b2a" stroke-width="1.2"/>
+      ${labelsHtml}
+    </svg>
+  `;
+  return { tideLine, svgHtml };
+}
+
+function buildWindSvg(city, data, spotId, nowMs) {
+  if (!data?.hourly?.time) return "";
+  const startMs = nowMs - 2 * 3600 * 1000;
+  const endMs = nowMs + 27 * 3600 * 1000;
+  const spanMs = endMs - startMs;
+  const pts = [];
+
+  for (let i = 0; i < data.hourly.time.length; i++) {
+    const t = data.hourly.time[i];
+    const ms = isoToLocalMs(t);
+    if (ms >= startMs - 3600 * 1000 && ms <= endMs + 3600 * 1000) {
+      const sp = data.hourly.wind_speed_10m[i];
+      const gu = data.hourly.wind_gusts_10m[i] ?? sp;
+      const dr = data.hourly.wind_direction_10m[i] ?? 0;
+      if (sp != null) pts.push({ ms, hr: Number(t.slice(11, 13)), sp, gu, dr });
+    }
+  }
+  if (pts.length < 2) return "";
+
+  const W = 360;
+  const H = 96;
+  const topPad = 15;
+  const botPad = 28;
+  const plotH = H - topPad - botPad;
+  const maxY = Math.max(25, ...pts.map((p) => p.gu)) * 1.1;
+  const xFor = (ms) => ((ms - startMs) / spanMs) * W;
+  const yFor = (kn) => topPad + plotH - (kn / maxY) * plotH;
+
+  const avgPath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${xFor(p.ms).toFixed(1)},${yFor(p.sp).toFixed(1)}`).join(" ");
+  const gustPath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${xFor(p.ms).toFixed(1)},${yFor(p.gu).toFixed(1)}`).join(" ");
+  const avgArea = `${avgPath} L${xFor(pts[pts.length - 1].ms).toFixed(1)},${topPad + plotH} L${xFor(pts[0].ms).toFixed(1)},${topPad + plotH} Z`;
+
+  const gradStops = [0, 5, 10, 15, 20, 25, 30, 35, 45].filter((k) => k <= maxY + 5);
+  const fillStopsHtml = gradStops
+    .map((k) => `<stop offset="${Math.min(100, (k / maxY) * 100).toFixed(1)}%" stop-color="${wgWindColor(k)}" stop-opacity="0.45"/>`)
+    .join("");
+  const strokeStopsHtml = gradStops
+    .map((k) => `<stop offset="${Math.min(100, (k / maxY) * 100).toFixed(1)}%" stop-color="${wgWindColor(k)}"/>`)
+    .join("");
+
+  const nowX = xFor(nowMs);
+  const nowLine =
+    nowX >= 0 && nowX <= W
+      ? `<line x1="${nowX.toFixed(1)}" y1="2" x2="${nowX.toFixed(1)}" y2="${topPad + plotH}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 2"/>`
+      : "";
+
+  const ticksHtml = pts
+    .filter((_, idx) => idx % 3 === 0)
+    .map((p) => {
+      const x = xFor(p.ms);
+      if (x < 10 || x > W - 10) return "";
+      const rot = (p.dr + 180) % 360;
+      return `
+        <text x="${x.toFixed(1)}" y="${yFor(p.sp) - 5}" text-anchor="middle" fill="${wgWindColor(p.sp)}" font-size="10" font-weight="750" font-family="-apple-system, sans-serif">${Math.round(p.sp)}</text>
+        <g transform="translate(${x.toFixed(1)}, ${H - 17}) rotate(${rot})">
+          <path d="M0 5V-5M-3 -2L0 -5L3 -2" fill="none" stroke="#93acc4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <text x="${x.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#8ea7bf" font-size="9.5" font-weight="600" font-family="-apple-system, sans-serif">${String(p.hr).padStart(2, "0")}h</text>
+      `;
+    })
+    .join("");
+
+  return `
+    <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Wind timeline">
+      <defs>
+        <linearGradient id="windFill-${city}-${spotId}" gradientUnits="userSpaceOnUse" x1="0" y1="${topPad + plotH}" x2="0" y2="${topPad}">${fillStopsHtml}</linearGradient>
+        <linearGradient id="windStroke-${city}-${spotId}" gradientUnits="userSpaceOnUse" x1="0" y1="${topPad + plotH}" x2="0" y2="${topPad}">${strokeStopsHtml}</linearGradient>
+      </defs>
+      <line x1="0" y1="${topPad + plotH}" x2="${W}" y2="${topPad + plotH}" stroke="rgba(148,184,218,0.18)" stroke-width="1"/>
+      <path d="${avgArea}" fill="url(#windFill-${city}-${spotId})"/>
+      <path d="${gustPath}" fill="none" stroke="url(#windStroke-${city}-${spotId})" stroke-width="1.35" stroke-dasharray="3 2" opacity="0.8"/>
+      <path d="${avgPath}" fill="none" stroke="url(#windStroke-${city}-${spotId})" stroke-width="2.2" stroke-linecap="round"/>
+      ${nowLine}
+      ${ticksHtml}
+    </svg>
+  `;
+}
+
+function renderCityGraphs() {
+  const cities = [];
+  const byCity = {};
+  for (const spotId of state.selectedSpotIds) {
+    const spot = getSpot(spotId);
+    const city = spot.city || "Christchurch";
+    if (!byCity[city]) {
+      byCity[city] = [];
+      cities.push(city);
+    }
+    byCity[city].push(spot);
+  }
+
+  if (cities.length === 0) {
+    els.cityGraphsGrid.innerHTML = "";
+    return;
+  }
+
+  const nowMs = Date.now();
+  els.cityGraphsGrid.innerHTML = cities
+    .map((city) => {
+      const spot = byCity[city][0];
+      const data = state.forecasts[`${spot.id}:${state.model}`];
+      const cur = data?.current;
+      const tempText = cur?.temperature_2m != null ? `${cur.temperature_2m.toFixed(1)}°C` : "—";
+      const sr = data?.daily?.sunrise?.[0]?.slice(11, 16) || "";
+      const ss = data?.daily?.sunset?.[0]?.slice(11, 16) || "";
+      const sunText = sr && ss ? `${sr}–${ss}` : "";
+      const tideObj = buildTideSvg(city, nowMs);
+      const windSvg = buildWindSvg(city, data, spot.id, nowMs);
+
+      let windLine = "—";
+      if (cur?.wind_speed_10m != null) {
+        const avgKn = cur.wind_speed_10m;
+        const gustKn = cur.wind_gusts_10m ?? avgKn;
+        const rot = (cur.wind_direction_10m + 180) % 360;
+        windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${Math.round(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${Math.round(gustKn)}</span></span> <span>kn ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
+      }
+
+      return `
+        <article class="card city-graph-card">
+          <div class="city-graph-head">
+            <div class="city-graph-title">
+              <span>${city}</span>
+              <span class="muted small">${tempText}</span>
+            </div>
+            <span class="muted small">${sunText}</span>
+          </div>
+          <div class="city-graph-meta">
+            <span>${tideObj ? tideObj.tideLine : `<span class="muted">Freshwater lake</span>`}</span>
+            <span>${windLine}</span>
+          </div>
+          ${windSvg}
+          ${tideObj?.svgHtml || ""}
+        </article>
+      `;
+    })
+    .join("");
 }
 
 // --- Rendering ---
 function renderSpotCheckboxes() {
   els.allSpotsCheckbox.checked = state.selectedSpotIds.length === SPOTS.length;
-  els.spotCheckboxes.innerHTML = SPOTS.map((s) => {
-    const checked = state.selectedSpotIds.includes(s.id) ? "checked" : "";
+  els.spotCheckboxes.innerHTML = SPOTS.map((spot) => {
+    const checked = state.selectedSpotIds.includes(spot.id) ? "checked" : "";
     return `
       <label class="spot-check">
-        <input type="checkbox" value="${s.id}" ${checked} />
-        <span>${s.name}</span>
+        <input type="checkbox" data-spot-id="${spot.id}" ${checked} />
+        <span>${spot.name}</span>
       </label>
     `;
   }).join("");
 
   els.spotCheckboxes.querySelectorAll("input[type='checkbox']").forEach((cb) => {
     cb.addEventListener("change", () => {
-      const id = cb.value;
-      if (cb.checked) {
-        if (!state.selectedSpotIds.includes(id)) state.selectedSpotIds.push(id);
-      } else {
+      const id = cb.dataset.spotId;
+      if (cb.checked && !state.selectedSpotIds.includes(id)) {
+        state.selectedSpotIds.push(id);
+      } else if (!cb.checked) {
         state.selectedSpotIds = state.selectedSpotIds.filter((x) => x !== id);
       }
-      if (!state.selectedSpotIds.includes(state.hourlySpotId) && state.selectedSpotIds.length > 0) {
+      if (state.selectedSpotIds.length > 0 && !state.selectedSpotIds.includes(state.hourlySpotId)) {
         state.hourlySpotId = state.selectedSpotIds[0];
       }
       saveSelectedSpots();
@@ -536,60 +742,97 @@ function renderSelectedSpotCards() {
     return;
   }
 
-  els.selectedSpotsGrid.innerHTML = state.selectedSpotIds
-    .map((spotId) => {
-      const spot = getSpot(spotId);
-      const rules = getRules(spotId);
-      const cur = state.forecasts[`${spotId}:${state.model}`]?.current;
+  const cityOrder = [];
+  const byCity = {};
+  for (const spotId of state.selectedSpotIds) {
+    const spot = getSpot(spotId);
+    const city = spot.city || "Christchurch";
+    if (!byCity[city]) {
+      byCity[city] = [];
+      cityOrder.push(city);
+    }
+    byCity[city].push(spot);
+  }
 
-      let statusHtml = `<span class="pill">Loading…</span>`;
-      let windHtml = `<p class="muted small">Fetching current model wind…</p>`;
+  els.selectedSpotsGrid.innerHTML = cityOrder
+    .map((city) => {
+      const cardsHtml = byCity[city]
+        .map((spot) => {
+          const rules = getRules(spot.id);
+          const data = state.forecasts[`${spot.id}:${state.model}`];
+          const cur = data?.current;
 
-      if (cur && cur.wind_speed_10m != null && cur.wind_direction_10m != null) {
-        const ms = isoToLocalMs(cur.time);
-        const dirOk = directionMatches(cur.wind_direction_10m, rules.dirMin, rules.dirMax);
-        const speedOk = cur.wind_speed_10m >= rules.minWind;
-        const tide = getTideStatusForTime(ms, rules.tideRule);
-        const allGo = dirOk && speedOk && tide.ok;
-        const arrowRot = (cur.wind_direction_10m + 180) % 360;
+          let statusHtml = `<span class="pill">Loading…</span>`;
+          let windHtml = `<p class="muted small">Fetching forecast…</p>`;
 
-        statusHtml = `<span class="pill ${allGo ? "good" : dirOk && speedOk ? "warn" : "bad"}">${
-          allGo ? "GO NOW" : dirOk && speedOk ? "Wind OK · Tide" : "Skip"
-        }</span>`;
+          if (cur && cur.wind_speed_10m != null && cur.wind_direction_10m != null) {
+            const ms = isoToLocalMs(cur.time);
+            const isDay = isDaylightBySun(data, cur.time, ms);
+            const dirOk = directionMatches(cur.wind_direction_10m, rules.dirMin, rules.dirMax);
+            const speedOk = cur.wind_speed_10m >= rules.minWind;
+            const tide = getTideStatusForTime(ms, rules.tideRule, city);
+            const allGo = isDay && dirOk && speedOk && tide.ok;
+            const isAmber =
+              !allGo &&
+              isDay &&
+              tide.ok &&
+              cur.wind_speed_10m >= Math.max(8, rules.minWind - 2) &&
+              directionMatchesMargin(cur.wind_direction_10m, rules.dirMin, rules.dirMax, 15);
+            const arrowRot = (cur.wind_direction_10m + 180) % 360;
 
-        windHtml = `
-          <div class="current-main">
-            <div class="current-speed" style="font-size:1.5rem">${cur.wind_speed_10m.toFixed(1)} <span style="font-size:0.85rem;font-weight:500;">kn</span></div>
-            <div class="muted small">G <strong>${(cur.wind_gusts_10m ?? cur.wind_speed_10m).toFixed(1)} kn</strong></div>
-            <div class="dir-cell small">
-              <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
-              <strong>${degToCardinal(cur.wind_direction_10m)}</strong> (${cur.wind_direction_10m}°)
-            </div>
-          </div>
-          <div class="muted small">Tide: <strong>${tide.label}</strong>${tide.countdown ? ` · ${tide.countdown}` : ""}</div>
-        `;
-      }
+            statusHtml = `<span class="pill ${allGo ? "good" : isAmber ? "amber" : "bad"}">${
+              allGo ? "GO NOW" : isAmber ? "Close" : "Skip"
+            }</span>`;
 
-      const tideLabel =
-        rules.tideRule === "any"
-          ? "Any tide"
-          : rules.tideRule === "2h_around_high"
-          ? "±2h High"
-          : rules.tideRule === "3h_before_high"
-          ? "3h pre-High"
-          : "3h pre-High/Low";
+            const avgKn = cur.wind_speed_10m;
+            const gustKn = cur.wind_gusts_10m ?? avgKn;
+            windHtml = `
+              <div class="current-main">
+                <div class="current-speed" style="font-size:1.5rem">
+                  <span class="wind-nums">
+                    <strong style="color:${wgWindColor(avgKn)}">${Math.round(avgKn)}</strong>
+                    <span class="fc-gust-sm" style="color:${wgWindColor(gustKn)}">${Math.round(gustKn)}</span>
+                  </span>
+                  <span style="font-size:0.85rem;font-weight:500;">kn</span>
+                </div>
+                <div class="dir-cell small">
+                  <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
+                  <strong>${degToCardinal(cur.wind_direction_10m)}</strong> (${Math.round(cur.wind_direction_10m)}°)
+                </div>
+              </div>
+              <div class="muted small">Tide: <strong>${tide.label}</strong>${tide.countdown ? ` · ${tide.countdown}` : ""}</div>
+            `;
+          }
+
+          const tideLabel =
+            rules.tideRule === "any"
+              ? "Any tide"
+              : rules.tideRule === "2h_around_high"
+              ? "±2h High"
+              : rules.tideRule === "3h_before_high"
+              ? "3h pre-High"
+              : "3h pre-High/Low";
+
+          return `
+            <article class="card spot-overview-card">
+              <div class="card-header" style="margin-bottom:0">
+                <h2>${spot.name}</h2>
+                ${statusHtml}
+              </div>
+              ${windHtml}
+              <div class="spot-overview-rules">
+                Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
+              </div>
+            </article>
+          `;
+        })
+        .join("");
 
       return `
-        <article class="card spot-overview-card">
-          <div class="card-header" style="margin-bottom:0">
-            <h2>${spot.name}</h2>
-            ${statusHtml}
-          </div>
-          ${windHtml}
-          <div class="spot-overview-rules">
-            Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
-          </div>
-        </article>
+        <div>
+          <h3 class="city-spots-heading">${city}</h3>
+          <div class="selected-spots-grid">${cardsHtml}</div>
+        </div>
       `;
     })
     .join("");
@@ -603,75 +846,77 @@ function renderSessions() {
   }
 
   const showBorderline = els.includeBorderlineToggle.checked;
-  const nowMs = Date.now();
-  const allSessions = [];
+  const allWindows = [];
 
   for (const spotId of state.selectedSpotIds) {
+    const spot = getSpot(spotId);
     const evaluated = evaluateSpotHourly(spotId);
-    const matching = evaluated.filter(
-      (e) => e.ms >= nowMs - 3600 * 1000 && (e.isGood || (showBorderline && e.isBorderline))
-    );
+    let current = null;
 
-    const spotSessions = [];
-    for (const item of matching) {
-      const tier = item.isGood ? "good" : "borderline";
-      const datePart = item.t.slice(0, 10);
-      const prev = spotSessions[spotSessions.length - 1];
-      if (prev && prev.tier === tier && prev.datePart === datePart && item.hr - prev.endHr <= 1) {
-        prev.endHr = item.hr;
-        prev.items.push(item);
-      } else {
-        spotSessions.push({
-          spotId,
-          tier,
-          datePart,
-          startHr: item.hr,
-          endHr: item.hr,
-          startMs: item.ms,
-          items: [item]
-        });
+    for (const row of evaluated) {
+      const matches = row.isGood || (showBorderline && row.isBorderline);
+      if (matches) {
+        const sameDay = current && current.items[0].t.slice(0, 10) === row.t.slice(0, 10);
+        const contiguous = current && row.hr === current.endHr + 1;
+        if (sameDay && contiguous) {
+          current.items.push(row);
+          current.endHr = row.hr;
+          if (row.isGood) current.hasFullOn = true;
+        } else {
+          if (current) allWindows.push(current);
+          current = {
+            spotId,
+            spotName: spot.name,
+            city: spot.city || "Christchurch",
+            startMs: row.ms,
+            startHr: row.hr,
+            endHr: row.hr,
+            hasFullOn: row.isGood,
+            items: [row]
+          };
+        }
+      } else if (current) {
+        allWindows.push(current);
+        current = null;
       }
     }
-    allSessions.push(...spotSessions);
+    if (current) allWindows.push(current);
   }
 
-  allSessions.sort((a, b) => a.startMs - b.startMs);
+  allWindows.sort((a, b) => a.startMs - b.startMs);
 
-  if (allSessions.length === 0) {
-    els.sessionsSummary.textContent = "No matching windows in the next 10 days for selected spots.";
-    els.sessionsGrid.innerHTML = `
-      <div class="empty-state">
-        No windows match your selected spots right now. Try toggling <strong>Show borderline (-2 kn)</strong> or adjusting rules in <strong>Settings</strong>.
-      </div>
-    `;
+  const idealCount = allWindows.filter((w) => w.hasFullOn).length;
+  els.sessionsSummary.textContent =
+    allWindows.length === 0
+      ? "No matching windows found for the selected spots in the forecast."
+      : `${idealCount} ideal window${idealCount === 1 ? "" : "s"} found across ${state.selectedSpotIds.length} selected spot${state.selectedSpotIds.length === 1 ? "" : "s"}.`;
+
+  if (allWindows.length === 0) {
+    els.sessionsGrid.innerHTML = `<div class="empty-state">No suitable windows found for the selected spots.</div>`;
     return;
   }
 
-  const goodCount = allSessions.filter((s) => s.tier === "good").length;
-  els.sessionsSummary.textContent = `${goodCount} ideal window${goodCount === 1 ? "" : "s"} across ${state.selectedSpotIds.length} selected spot${state.selectedSpotIds.length === 1 ? "" : "s"}.`;
-
-  els.sessionsGrid.innerHTML = allSessions
-    .map((s) => {
-      const spot = getSpot(s.spotId);
-      const { dayName } = formatDayHour(s.items[0].t);
-      const startStr = `${String(s.startHr).padStart(2, "0")}:00`;
-      const endStr = `${String(s.endHr + 1).padStart(2, "0")}:00`;
-      const avgWind = (s.items.reduce((a, b) => a + b.sp, 0) / s.items.length).toFixed(1);
-      const maxGust = Math.max(...s.items.map((i) => i.gu)).toFixed(1);
-      const midDir = s.items[Math.floor(s.items.length / 2)].dr;
-      const tideNote = s.items[0].tide.label;
+  els.sessionsGrid.innerHTML = allWindows
+    .map((w) => {
+      const first = w.items[0];
+      const { dayName } = formatDayHour(first.t);
+      const startStr = `${String(w.startHr).padStart(2, "0")}:00`;
+      const endStr = `${String(w.endHr + 1).padStart(2, "0")}:00`;
+      const avgWind = w.items.reduce((acc, x) => acc + x.sp, 0) / w.items.length;
+      const maxGust = Math.max(...w.items.map((x) => x.gu));
+      const midDir = w.items[Math.floor(w.items.length / 2)].dr;
 
       return `
-        <div class="session-card ${s.tier === "borderline" ? "borderline" : ""}">
+        <div class="session-card ${w.hasFullOn ? "good" : "borderline"}">
           <div class="session-top">
-            <span class="spot-badge">${spot.name}</span>
-            <span class="pill ${s.tier === "good" ? "good" : "warn"}">${s.tier === "good" ? "GO" : "Borderline"}</span>
+            <span class="session-day">${w.spotName} · ${dayName}</span>
+            <span class="pill ${w.hasFullOn ? "good" : "warn"}">${w.hasFullOn ? "GO" : "Close"}</span>
           </div>
-          <div class="session-date">${dayName} · <span class="session-time">${startStr} – ${endStr}</span></div>
+          <div class="session-time">${startStr} – ${endStr}</div>
           <div class="session-meta">
-            Avg <strong>${avgWind} kn</strong> · Gusts <strong>${maxGust} kn</strong> · ${degToCardinal(midDir)} (${midDir}°)
+            Avg <strong style="color:${wgWindColor(avgWind)}">${avgWind.toFixed(1)} kn</strong> · Gusts <strong style="color:${wgWindColor(maxGust)}">${maxGust.toFixed(1)} kn</strong> · ${degToCardinal(midDir)} (${Math.round(midDir)}°)<br />
+            Tide: ${first.tide.label}
           </div>
-          <div class="session-meta">Tide: ${tideNote}</div>
         </div>
       `;
     })
@@ -733,7 +978,7 @@ function renderHourlySection() {
           <td>
             <span class="status-chip ${dirChipClass}">
               <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
-              ${degToCardinal(e.dr)} (${e.dr}°)
+              ${degToCardinal(e.dr)} (${Math.round(e.dr)}°)
             </span>
           </td>
           <td>${e.tmp.toFixed(1)}°C</td>
@@ -745,66 +990,11 @@ function renderHourlySection() {
     .join("");
 }
 
-function syncSettingsInputs() {
-  const r = getRules(state.settingsSpotId);
-  els.settingsSpotSelect.value = state.settingsSpotId;
-  els.minWindInput.value = r.minWind;
-  els.dirPresetSelect.value = r.dirPreset;
-  els.dirMinInput.value = r.dirMin;
-  els.dirMaxInput.value = r.dirMax;
-  els.tideRuleSelect.value = r.tideRule;
-}
-
 function renderAll() {
-  els.tideSourceInfo.textContent = state.tideSourceLabel;
+  renderCityGraphs();
   renderSelectedSpotCards();
   renderSessions();
   renderHourlySection();
-}
-
-function switchView(view) {
-  state.activeView = view;
-  const isWindows = view === "windows";
-  els.windowsView.hidden = !isWindows;
-  els.settingsView.hidden = isWindows;
-  els.navWindowsBtn.classList.toggle("active", isWindows);
-  els.navSettingsBtn.classList.toggle("active", !isWindows);
-}
-
-let wgLoaded = false;
-
-function loadWindguruWidget() {
-  if (wgLoaded) return;
-  wgLoaded = true;
-  const uid = "wg_fwdg_6381_100";
-  const placeholder = document.createElement("script");
-  placeholder.id = uid;
-  els.wgMount.appendChild(placeholder);
-
-  const args = [
-    "s=6381",
-    "m=100",
-    "mw=84",
-    `uid=${uid}`,
-    "wj=knots",
-    "tj=c",
-    "waj=m",
-    "fhours=240",
-    "vt=forecasts",
-    "lng=en",
-    "p=WINDSPD,GUST,SMER,HTSGW,PERPW,DIRPW,TMP,CDC,APCP1s"
-  ];
-  const loader = document.createElement("script");
-  loader.src = "https://www.windguru.cz/js/widget.php?" + args.join("&");
-  els.wgMount.appendChild(loader);
-}
-
-function setWindguruHidden(hidden) {
-  els.windguruBody.hidden = hidden;
-  els.toggleWindguruBtn.textContent = hidden ? "Show" : "Hide";
-  els.windguruHeader.style.marginBottom = hidden ? "0" : "12px";
-  localStorage.setItem(STORAGE_WG_HIDDEN_KEY, hidden ? "1" : "0");
-  if (!hidden) loadWindguruWidget();
 }
 
 // --- Init ---
@@ -821,28 +1011,9 @@ async function init() {
   state.rulesBySpot = loadInitialRulesBySpot();
   state.selectedSpotIds = loadInitialSelectedSpots();
   state.hourlySpotId = state.selectedSpotIds[0] || SPOTS[0]?.id || "";
-  state.settingsSpotId = SPOTS[0]?.id || "";
-
-  const wgHidden = localStorage.getItem(STORAGE_WG_HIDDEN_KEY) === "1";
-  setWindguruHidden(wgHidden);
-  els.toggleWindguruBtn.addEventListener("click", () => {
-    setWindguruHidden(!els.windguruBody.hidden);
-  });
 
   els.modelSelect.value = state.model;
-  els.wgApiKeyInput.value = getWgKey();
-  els.saveWgKeyBtn.addEventListener("click", () => {
-    const val = els.wgApiKeyInput.value.trim();
-    if (val) localStorage.setItem(STORAGE_WG_KEY, val);
-    else localStorage.removeItem(STORAGE_WG_KEY);
-    if (state.model.startsWith("wg:")) fetchForecasts(true);
-  });
-  els.settingsSpotSelect.innerHTML = SPOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
-  syncSettingsInputs();
   renderSpotCheckboxes();
-
-  els.navWindowsBtn.addEventListener("click", () => switchView("windows"));
-  els.navSettingsBtn.addEventListener("click", () => switchView("settings"));
 
   els.allSpotsCheckbox.addEventListener("change", () => {
     state.selectedSpotIds = els.allSpotsCheckbox.checked ? SPOTS.map((s) => s.id) : [];
@@ -856,6 +1027,7 @@ async function init() {
 
   els.modelSelect.addEventListener("change", () => {
     state.model = els.modelSelect.value;
+    localStorage.setItem(STORAGE_MODEL_KEY, state.model);
     fetchForecasts();
   });
 
@@ -863,83 +1035,7 @@ async function init() {
   els.includeBorderlineToggle.addEventListener("change", renderSessions);
   els.daylightOnlyToggle.addEventListener("change", renderHourlySection);
 
-  // Settings events
-  els.settingsSpotSelect.addEventListener("change", () => {
-    state.settingsSpotId = els.settingsSpotSelect.value;
-    syncSettingsInputs();
-  });
-
-  els.resetRulesBtn.addEventListener("click", () => {
-    state.rulesBySpot[state.settingsSpotId] = { ...getSpot(state.settingsSpotId).defaults };
-    saveRules();
-    syncSettingsInputs();
-    renderAll();
-  });
-
-  els.dirPresetSelect.addEventListener("change", () => {
-    const r = state.rulesBySpot[state.settingsSpotId];
-    const preset = els.dirPresetSelect.value;
-    r.dirPreset = preset;
-    if (DIR_PRESETS[preset]) {
-      r.dirMin = DIR_PRESETS[preset][0];
-      r.dirMax = DIR_PRESETS[preset][1];
-      els.dirMinInput.value = r.dirMin;
-      els.dirMaxInput.value = r.dirMax;
-    }
-    saveRules();
-    renderAll();
-  });
-
-  const onRuleEdit = () => {
-    const r = state.rulesBySpot[state.settingsSpotId];
-    r.minWind = Number(els.minWindInput.value) || 12;
-    r.dirMin = Number(els.dirMinInput.value) || 0;
-    r.dirMax = Number(els.dirMaxInput.value) || 360;
-    r.tideRule = els.tideRuleSelect.value;
-    saveRules();
-    renderAll();
-  };
-
-  [els.minWindInput, els.tideRuleSelect].forEach((el) =>
-    el.addEventListener("change", onRuleEdit)
-  );
-  [els.dirMinInput, els.dirMaxInput].forEach((el) =>
-    el.addEventListener("change", () => {
-      state.rulesBySpot[state.settingsSpotId].dirPreset = "custom";
-      els.dirPresetSelect.value = "custom";
-      onRuleEdit();
-    })
-  );
-
-  els.linzCsvInput.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const events = parseLinzCsv(text);
-    if (events.length === 0) {
-      alert("Could not parse any tide rows from that CSV. Make sure it is a LINZ tide predictions CSV.");
-      return;
-    }
-    localStorage.setItem(STORAGE_TIDES_KEY, JSON.stringify({ events }));
-    state.tideEvents = events;
-    state.tideSourceLabel = `LINZ CSV loaded (${events.length} tide events from ${file.name})`;
-    els.clearTideBtn.hidden = false;
-    renderAll();
-  });
-
-  els.clearTideBtn.addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_TIDES_KEY);
-    const firstForecast = Object.values(state.forecasts)[0];
-    const startMs = firstForecast?.hourly?.time?.[0]
-      ? isoToLocalMs(firstForecast.hourly.time[0])
-      : Date.now();
-    state.tideEvents = generateApproxTides(startMs, 12);
-    state.tideSourceLabel = "Estimated Lyttelton/Estuary tide cycle (load official LINZ CSV in Settings for exact times)";
-    els.clearTideBtn.hidden = true;
-    renderAll();
-  });
-
-  fetchForecasts();
+  await fetchForecasts();
 }
 
 init();

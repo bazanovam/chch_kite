@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Go Kiting!</title>
+  <title>Go Kiting! — Full</title>
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
@@ -15,42 +15,34 @@
         <img src="logo.png" alt="Go Kiting! logo" width="40" height="40" style="border-radius:10px;background:#fff;display:block;flex-shrink:0;" />
         <div>
           <h1>Go Kiting!</h1>
-          <p class="subtitle">Forecast &amp; tide matcher for Canterbury spots</p>
+          <p class="subtitle">Forecast &amp; tide matcher</p>
         </div>
       </div>
 
       <div class="topbar-actions">
         <div class="header-links">
-          <a class="btn btn-secondary btn-sm" href="https://www.windguru.cz/6381" target="_blank" rel="noopener noreferrer">Windguru 6381 ↗</a>
-          <a class="btn btn-secondary btn-sm" href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer">Zephyr Live ↗</a>
-          <a class="btn btn-secondary btn-sm" href="https://windwatch.co.nz/christchurch" target="_blank" rel="noopener noreferrer">WindWatch ↗</a>
-          <a class="btn btn-secondary btn-sm" href="https://groundswell.co.nz/blogs/locations" target="_blank" rel="noopener noreferrer">Groundswell ↗</a>
+          <a class="btn btn-secondary btn-sm" href="https://www.windguru.cz/6381" target="_blank" rel="noopener noreferrer">Windguru ↗</a>
+          <a class="btn btn-secondary btn-sm" href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer">Zephyr ↗</a>
+          <a class="btn btn-secondary btn-sm" href="https://mpyc.nz/weather/" target="_blank" rel="noopener noreferrer">MPYC ↗</a>
         </div>
         <nav class="nav-tabs" aria-label="Primary views">
-          <button id="navWindowsBtn" class="nav-tab active" type="button">Windows</button>
-          <button id="navSettingsBtn" class="nav-tab" type="button">Settings</button>
-          <a href="index.html" class="nav-tab" style="text-decoration:none">Home</a>
+          <a href="index.html" class="nav-tab" style="text-decoration:none">Mobile</a>
         </nav>
         <label class="spot-picker">
           <span>Model</span>
           <select id="modelSelect">
-            <option value="wg:mix">WG Mix (Windguru API)</option>
-            <option value="wg:gfs">WG GFS (Windguru API)</option>
-            <option value="wg:ifs">WG IFS (Windguru API)</option>
-            <option value="wg:icon">WG ICON (Windguru API)</option>
-            <option value="best_match">Best Match (Open-Meteo)</option>
-            <option value="gfs_seamless">GFS (Open-Meteo)</option>
-            <option value="ecmwf_ifs025">ECMWF IFS (Open-Meteo)</option>
-            <option value="icon_seamless">ICON (Open-Meteo)</option>
+            <option value="wg:mix">Mix</option>
+            <option value="wg:gfs">GFS</option>
+            <option value="wg:ifs">IFS</option>
+            <option value="wg:icon">ICON</option>
           </select>
         </label>
-        <button id="refreshBtn" class="btn btn-secondary" type="button" title="Refresh Open-Meteo forecast">
+        <button id="refreshBtn" class="btn btn-secondary" type="button" title="Refresh forecast">
           ↻ Refresh
         </button>
       </div>
     </header>
 
-    <!-- WINDOWS VIEW -->
     <main id="windowsView" class="view-stack">
       <section class="card spot-filter-card">
         <div class="spot-checkboxes-row">
@@ -62,7 +54,9 @@
         </div>
       </section>
 
-      <section class="selected-spots-grid" id="selectedSpotsGrid"></section>
+      <section class="city-graphs-grid" id="cityGraphsGrid"></section>
+
+      <section class="selected-spots-stack" id="selectedSpotsGrid"></section>
 
       <section class="card">
         <div class="card-header">
@@ -78,24 +72,11 @@
         <div class="sessions-grid" id="sessionsGrid"></div>
       </section>
 
-      <section class="card" id="windguruCard">
-        <div class="card-header" id="windguruHeader">
-          <div>
-            <h2>Windguru Forecast (Spot 6381)</h2>
-            <p class="muted small">Official Windguru embed for Christchurch Estuary / Sumner</p>
-          </div>
-          <button id="toggleWindguruBtn" class="btn btn-secondary btn-sm" type="button">Hide</button>
-        </div>
-        <div id="windguruBody" class="wg-widget-wrap">
-          <div id="wgMount"></div>
-        </div>
-      </section>
-
       <section class="card">
         <div class="card-header">
           <div>
-            <h2>10-Day Hourly Breakdown</h2>
-            <p class="muted small">Open-Meteo forecast (knots, NZDT). Green highlights match that spot's rules.</p>
+            <h2>Hourly Forecast</h2>
+            <p class="muted small">Windguru forecast (knots, NZDT). Green highlights match that spot's rules.</p>
           </div>
           <div class="hourly-controls">
             <div class="hourly-spot-tabs" id="hourlySpotTabs"></div>
@@ -124,106 +105,13 @@
       </section>
     </main>
 
-    <!-- SETTINGS VIEW -->
-    <main id="settingsView" class="view-stack" hidden>
-      <section class="card rules-card">
-        <div class="card-header">
-          <div>
-            <h2>Spot Rules</h2>
-            <p class="muted small">Customize wind speed, direction, daylight hours, and tide rules per spot.</p>
-          </div>
-          <div class="settings-spot-actions">
-            <label class="spot-picker">
-              <span>Editing</span>
-              <select id="settingsSpotSelect"></select>
-            </label>
-            <button id="resetRulesBtn" class="btn-link" type="button">Reset spot defaults</button>
-          </div>
-        </div>
-        <div class="rules-grid">
-          <label class="field">
-            <span>Min Wind (kn)</span>
-            <input type="number" id="minWindInput" min="5" max="40" step="1" />
-          </label>
-          <label class="field">
-            <span>Direction Preset</span>
-            <select id="dirPresetSelect">
-              <option value="eastish">Eastish (ENE–ESE · 60°–120°)</option>
-              <option value="northish">Northish (NW–NE · 315°–45°)</option>
-              <option value="nw">NWish (WNW–NNW · 285°–345°)</option>
-              <option value="swish">SWish (SSW–WSW · 195°–260°)</option>
-              <option value="westish">Westish (WSW–WNW · 240°–300°)</option>
-              <option value="ne_e">Tight NE–E (30°–100°)</option>
-              <option value="any">Any direction (0°–360°)</option>
-              <option value="custom">Custom degrees</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Dir Min (°)</span>
-            <input type="number" id="dirMinInput" min="0" max="360" step="5" />
-          </label>
-          <label class="field">
-            <span>Dir Max (°)</span>
-            <input type="number" id="dirMaxInput" min="0" max="360" step="5" />
-          </label>
-          <label class="field field-wide">
-            <span>Tide Window</span>
-            <select id="tideRuleSelect">
-              <option value="3h_before_high_or_low">3 hrs before High OR 3 hrs before Low</option>
-              <option value="2h_around_high">2 hrs before &amp; after High tide</option>
-              <option value="3h_before_high">3 hrs before High tide only</option>
-              <option value="any">Any tide</option>
-            </select>
-          </label>
-        </div>
-      </section>
-
-      <section class="card tide-card">
-        <div class="card-header">
-          <div>
-            <h2>Tide Source</h2>
-            <p class="muted small" id="tideSourceInfo">Checking tide data…</p>
-          </div>
-          <div class="tide-actions">
-            <a
-              href="https://www.linz.govt.nz/products-services/tides-and-tidal-streams/tide-predictions"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-secondary btn-sm"
-            >
-              Get LINZ Lyttelton CSV ↗
-            </a>
-            <label class="btn btn-primary btn-sm file-btn">
-              Load LINZ CSV
-              <input type="file" id="linzCsvInput" accept=".csv,text/csv" hidden />
-            </label>
-            <button id="clearTideBtn" class="btn btn-secondary btn-sm" type="button" hidden>Clear CSV</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card tide-card">
-        <div class="card-header">
-          <div>
-            <h2>Windguru API Key</h2>
-            <p class="muted small">Stored in your browser. <code>wg_test_</code> keys return test data; use a Windguru PRO key for live data.</p>
-          </div>
-          <div class="tide-actions">
-            <input type="text" id="wgApiKeyInput" placeholder="wg_..." style="min-width:260px;background:var(--surface-alt);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:0.84rem;" />
-            <button id="saveWgKeyBtn" class="btn btn-primary btn-sm" type="button">Save Key</button>
-          </div>
-        </div>
-      </section>
-    </main>
-
     <footer class="footer">
       <p>
-        Forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> ·
-        Spot guides: <a href="https://groundswell.co.nz/blogs/locations" target="_blank" rel="noopener noreferrer">Groundswell Sports</a> ·
-        Cross-check live wind on
-        <a href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer">Zephyr</a>,
-        <a href="https://windwatch.co.nz/christchurch" target="_blank" rel="noopener noreferrer">WindWatch</a>, or
-        <a href="https://www.windguru.cz/6381" target="_blank" rel="noopener noreferrer">Windguru 6381</a>.
+        <a href="https://www.windguru.cz/6381" target="_blank" rel="noopener noreferrer">Windguru</a> ·
+        <a href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer">Zephyr</a> ·
+        <a href="https://mpyc.nz/weather/" target="_blank" rel="noopener noreferrer">MPYC</a> ·
+        <a href="index.html">Mobile</a> ·
+        <a href="mailto:bazazanovam@gmail.com">Contact</a>
       </p>
     </footer>
   </div>

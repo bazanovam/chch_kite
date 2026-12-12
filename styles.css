@@ -626,3 +626,86 @@ input[type="number"] {
   font-size: 0.82rem;
   padding-top: 6px;
 }
+
+.city-graphs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 14px;
+}
+
+.city-graph-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.city-graph-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.city-graph-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.city-graph-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wind-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.fc-gust-sm {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.wind-svg,
+.tide-svg {
+  width: 100%;
+  display: block;
+}
+
+.wind-svg {
+  height: 92px;
+}
+
+.tide-svg {
+  height: 54px;
+}
+
+.selected-spots-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.city-spots-heading {
+  font-size: 0.85rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 8px 2px;
+}
+
+.pill.amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
