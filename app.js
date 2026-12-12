@@ -847,9 +847,8 @@ function renderSelectedSpotCards() {
           const next4 = getSpotNextWindows(spot.id, 4);
           const next4Html =
             next4.length === 0
-              ? `<p class="muted small" style="margin:4px 0 0;">No matching windows in the next 10 days.</p>`
+              ? `<p class="muted small" style="margin:0;">No matching windows in the next 10 days.</p>`
               : `
-                <div class="spot-win-title">Next 4 Windows</div>
                 <div class="spot-windows-grid">
                   ${next4
                     .map((w) => {
@@ -883,17 +882,22 @@ function renderSelectedSpotCards() {
               `;
 
           return `
-            <article class="card spot-overview-card">
-              <div class="card-header" style="margin-bottom:0">
-                <h2>${spot.name}</h2>
-                ${statusHtml}
-              </div>
-              ${windHtml}
-              <div class="spot-overview-rules">
-                Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
-              </div>
-              ${next4Html}
-            </article>
+            <div class="spot-row-pair">
+              <article class="card spot-overview-card">
+                <div class="card-header" style="margin-bottom:0">
+                  <h2>${spot.name}</h2>
+                  ${statusHtml}
+                </div>
+                ${windHtml}
+                <div class="spot-overview-rules">
+                  Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
+                </div>
+              </article>
+              <article class="card spot-windows-card">
+                <div class="spot-win-title">Next 4 Windows</div>
+                ${next4Html}
+              </article>
+            </div>
           `;
         })
         .join("");
