@@ -662,7 +662,7 @@ function buildCityGraphHtml(city, spot, nowMs) {
     const avgKn = cur.wind_speed_10m;
     const gustKn = cur.wind_gusts_10m ?? avgKn;
     const rot = (cur.wind_direction_10m + 180) % 360;
-    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${Math.round(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${Math.round(gustKn)}</span></span> <span>kn ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
+    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${Math.round(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${Math.round(gustKn)}</span></span> <span>kn ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="margin-left:4px;transform: rotate(${rot}deg)">↑</span>`;
   }
 
   return `
@@ -852,7 +852,7 @@ function renderSelectedSpotCards() {
                               <strong style="color:${wgWindColor(avgWind)};font-size:1rem;">${Math.round(avgWind)}</strong>
                               <span class="fc-gust-sm" style="color:${wgWindColor(maxGust)}">${Math.round(maxGust)}</span>
                             </span>
-                            kn ${degToCardinal(midDir)} <span class="arrow" style="transform:rotate(${wRot}deg)">↑</span>
+                            kn ${degToCardinal(midDir)} <span class="arrow" style="margin-left:4px;transform:rotate(${wRot}deg)">↑</span>
                             · ${first.tide.label}
                           </div>
                         </div>
