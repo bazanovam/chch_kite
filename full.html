@@ -19,11 +19,6 @@
       </div>
 
       <div class="topbar-actions">
-        <div class="header-links">
-          <a class="btn btn-secondary btn-sm" href="https://www.windguru.cz/6381" target="_blank" rel="noopener noreferrer">Windguru ↗</a>
-          <a class="btn btn-secondary btn-sm" href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer">Zephyr ↗</a>
-          <a class="btn btn-secondary btn-sm" href="https://mpyc.nz/weather/" target="_blank" rel="noopener noreferrer">MPYC ↗</a>
-        </div>
         <nav class="nav-tabs" aria-label="Primary views">
           <a href="index.html" class="nav-tab" style="text-decoration:none">Mobile</a>
         </nav>
@@ -36,9 +31,14 @@
             <option value="wg:icon">ICON</option>
           </select>
         </label>
-        <button id="refreshBtn" class="btn btn-secondary" type="button" title="Refresh forecast">
-          ↻ Refresh
-        </button>
+        <label class="spot-picker">
+          <span>Unit</span>
+          <select id="unitSelect" aria-label="Wind unit">
+            <option value="kn">kn</option>
+            <option value="ms">m/s</option>
+            <option value="kmh">km/h</option>
+          </select>
+        </label>
       </div>
     </header>
 

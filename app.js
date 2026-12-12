@@ -4,6 +4,7 @@ const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
 const STORAGE_RULES_KEY = "chch_kite_rules_v1";
 const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v2";
 const STORAGE_MODEL_KEY = "chch_kite_model_v2";
+const STORAGE_UNIT_KEY = "chch_kite_unit_v1";
 const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
 const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
 const VALID_MODELS = new Set(["wg:mix", "wg:gfs", "wg:ifs", "wg:icon"]);
@@ -36,6 +37,7 @@ const state = {
   selectedSpotIds: [],
   hourlySpotId: "estuary",
   model: VALID_MODELS.has(savedModel) ? savedModel : "wg:mix",
+  unit: localStorage.getItem(STORAGE_UNIT_KEY) || "kn",
   rulesBySpot: {},
   forecasts: {}, // key `${spotId}:${model}`
   tideEventsByCity: {}
@@ -43,7 +45,7 @@ const state = {
 
 const els = {
   modelSelect: document.getElementById("modelSelect"),
-  refreshBtn: document.getElementById("refreshBtn"),
+  unitSelect: document.getElementById("unitSelect"),
   allSpotsCheckbox: document.getElementById("allSpotsCheckbox"),
   spotCheckboxes: document.getElementById("spotCheckboxes"),
   selectedSpotsGrid: document.getElementById("selectedSpotsGrid"),
@@ -61,6 +63,16 @@ function getSpot(id) {
 
 function getRules(spotId) {
   return state.rulesBySpot[spotId] || getSpot(spotId).defaults;
+}
+
+function unitLabel() {
+  return state.unit === "ms" ? "m/s" : state.unit === "kmh" ? "km/h" : "kn";
+}
+
+function convertWind(kn, decimals = 0) {
+  if (kn == null || Number.isNaN(kn)) return "—";
+  const val = state.unit === "ms" ? kn * 0.514444 : state.unit === "kmh" ? kn * 1.852 : kn;
+  return decimals > 0 ? val.toFixed(decimals) : Math.round(val);
 }
 
 function saveSelectedSpots() {
@@ -299,9 +311,6 @@ async function fetchForecasts(forceRefresh = false) {
     return;
   }
 
-  els.refreshBtn.disabled = true;
-  els.refreshBtn.textContent = "Loading…";
-
   try {
     const wgModel = state.model.slice(3);
     let cachedStatic = null;
@@ -399,8 +408,6 @@ async function fetchForecasts(forceRefresh = false) {
   } catch (err) {
     els.sessionsSummary.textContent = `Error fetching forecast: ${err.message}`;
   } finally {
-    els.refreshBtn.disabled = false;
-    els.refreshBtn.textContent = "↻ Refresh";
     renderAll();
   }
 }
@@ -622,7 +629,7 @@ function buildWindSvg(city, data, spotId, nowMs) {
         : `${String(p.hr).padStart(2, "0")}h`;
       const lblColor = isMidnight ? "#7dd3fc" : "#8ea7bf";
       return `
-        <text x="${x.toFixed(1)}" y="${yFor(p.sp) - 5}" text-anchor="middle" fill="${wgWindColor(p.sp)}" font-size="10.5" font-weight="750" font-family="-apple-system, sans-serif">${Math.round(p.sp)}</text>
+        <text x="${x.toFixed(1)}" y="${yFor(p.sp) - 5}" text-anchor="middle" fill="${wgWindColor(p.sp)}" font-size="10.5" font-weight="750" font-family="-apple-system, sans-serif">${convertWind(p.sp)}</text>
         <g transform="translate(${x.toFixed(1)}, ${H - 18}) rotate(${rot})">
           <path d="M0 5V-5M-3 -2L0 -5L3 -2" fill="none" stroke="#93acc4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </g>
@@ -662,7 +669,7 @@ function buildCityGraphHtml(city, spot, nowMs) {
     const avgKn = cur.wind_speed_10m;
     const gustKn = cur.wind_gusts_10m ?? avgKn;
     const rot = (cur.wind_direction_10m + 180) % 360;
-    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${Math.round(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${Math.round(gustKn)}</span></span> <span>kn ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="margin-left:4px;transform: rotate(${rot}deg)">↑</span>`;
+    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span></span> <span>${unitLabel()} ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="margin-left:4px;transform: rotate(${rot}deg)">↑</span>`;
   }
 
   return `
@@ -798,14 +805,15 @@ function renderSelectedSpotCards() {
 
             const avgKn = cur.wind_speed_10m;
             const gustKn = cur.wind_gusts_10m ?? avgKn;
+            const uLbl = unitLabel();
             windHtml = `
               <div class="current-main">
                 <div class="current-speed" style="font-size:1.5rem">
                   <span class="wind-nums">
-                    <strong style="color:${wgWindColor(avgKn)}">${Math.round(avgKn)}</strong>
-                    <span class="fc-gust-sm" style="color:${wgWindColor(gustKn)}">${Math.round(gustKn)}</span>
+                    <strong style="color:${wgWindColor(avgKn)}">${convertWind(avgKn)}</strong>
+                    <span class="fc-gust-sm" style="color:${wgWindColor(gustKn)}">${convertWind(gustKn)}</span>
                   </span>
-                  <span style="font-size:0.85rem;font-weight:500;">kn</span>
+                  <span style="font-size:0.85rem;font-weight:500;">${uLbl}</span>
                 </div>
                 <div class="dir-cell small">
                   <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
@@ -849,10 +857,10 @@ function renderSelectedSpotCards() {
                           </div>
                           <div class="session-meta">
                             <span class="wind-nums">
-                              <strong style="color:${wgWindColor(avgWind)};font-size:1rem;">${Math.round(avgWind)}</strong>
-                              <span class="fc-gust-sm" style="color:${wgWindColor(maxGust)}">${Math.round(maxGust)}</span>
+                              <strong style="color:${wgWindColor(avgWind)};font-size:1rem;">${convertWind(avgWind)}</strong>
+                              <span class="fc-gust-sm" style="color:${wgWindColor(maxGust)}">${convertWind(maxGust)}</span>
                             </span>
-                            kn ${degToCardinal(midDir)} <span class="arrow" style="margin-left:4px;transform:rotate(${wRot}deg)">↑</span>
+                            ${unitLabel()} ${degToCardinal(midDir)} <span class="arrow" style="margin-left:4px;transform:rotate(${wRot}deg)">↑</span>
                             · ${first.tide.label}
                           </div>
                         </div>
@@ -871,7 +879,7 @@ function renderSelectedSpotCards() {
                 </div>
                 ${windHtml}
                 <div class="spot-overview-rules">
-                  Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
+                  Rule: ${convertWind(rules.minWind)}+ ${unitLabel()} · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
                 </div>
               </article>
               <article class="card spot-windows-card">
@@ -971,7 +979,7 @@ function renderSessions() {
           </div>
           <div class="session-time">${startStr} – ${endStr}</div>
           <div class="session-meta">
-            Avg <strong style="color:${wgWindColor(avgWind)}">${avgWind.toFixed(1)} kn</strong> · Gusts <strong style="color:${wgWindColor(maxGust)}">${maxGust.toFixed(1)} kn</strong> · ${degToCardinal(midDir)} (${Math.round(midDir)}°)<br />
+            Avg <strong style="color:${wgWindColor(avgWind)}">${convertWind(avgWind, 1)} ${unitLabel()}</strong> · Gusts <strong style="color:${wgWindColor(maxGust)}">${convertWind(maxGust, 1)} ${unitLabel()}</strong> · ${degToCardinal(midDir)} (${Math.round(midDir)}°)<br />
             Tide: ${first.tide.label}
           </div>
         </div>
@@ -1030,8 +1038,8 @@ function renderHourlySection() {
       return `
         <tr class="${rowClass}">
           <td><strong>${dayName}</strong> ${time}</td>
-          <td><span class="wind-chip ${windChipClass(e.sp)}">${e.sp.toFixed(1)} kn</span></td>
-          <td>${e.gu.toFixed(1)} kn</td>
+          <td><span class="wind-chip ${windChipClass(e.sp)}">${convertWind(e.sp, 1)} ${unitLabel()}</span></td>
+          <td>${convertWind(e.gu, 1)} ${unitLabel()}</td>
           <td>
             <span class="status-chip ${dirChipClass}">
               <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
@@ -1069,6 +1077,7 @@ async function init() {
   state.hourlySpotId = state.selectedSpotIds[0] || SPOTS[0]?.id || "";
 
   els.modelSelect.value = state.model;
+  els.unitSelect.value = state.unit;
   renderSpotCheckboxes();
 
   els.allSpotsCheckbox.addEventListener("change", () => {
@@ -1087,7 +1096,12 @@ async function init() {
     fetchForecasts();
   });
 
-  els.refreshBtn.addEventListener("click", () => fetchForecasts(true));
+  els.unitSelect.addEventListener("change", () => {
+    state.unit = els.unitSelect.value;
+    localStorage.setItem(STORAGE_UNIT_KEY, state.unit);
+    renderAll();
+  });
+
   els.includeBorderlineToggle.addEventListener("change", renderSessions);
   els.daylightOnlyToggle.addEventListener("change", renderHourlySection);
 
