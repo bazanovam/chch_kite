@@ -659,6 +659,18 @@
       flex-shrink: 0;
     }
 
+    .win-wind-inline {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
     .empty {
       font-size: 0.84rem;
       color: var(--muted);
@@ -1515,12 +1527,11 @@
                     <div class="win-when">${fmtDate(w.items[0].t)} · ${sHr}–${eHr}</div>
                     <div class="win-sub">${w.items[0].tideLabel}</div>
                   </div>
-                  <div class="spot-now">
-                    <span class="spot-now-top">
-                      <span><strong class="avg-val" style="color:${wgWindColor(avgKn)}">${convertWind(avgKn)}</strong> <span class="unit-lbl">${uLbl}</span></span>
-                      <span style="display:inline-flex;align-items:center;gap:6px;">${dir}<span class="arrow" style="transform: rotate(${wRot}deg)">↑</span></span>
-                    </span>
-                    <span class="gust-val">G <strong style="color:${wgWindColor(maxGKn)}">${convertWind(maxGKn)}</strong> ${uLbl}</span>
+                  <div class="win-wind-inline">
+                    <strong style="color:${wgWindColor(avgKn)};font-size:0.98rem;">${convertWind(avgKn)}</strong>
+                    <span class="fc-gust-sm" style="color:${wgWindColor(maxGKn)};">${convertWind(maxGKn)}</span>
+                    <span>${uLbl} ${dir}</span>
+                    <span class="arrow" style="transform: rotate(${wRot}deg)">↑</span>
                   </div>
                 </div>
               `;
