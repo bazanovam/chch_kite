@@ -1829,7 +1829,7 @@
     function openEditSpotModal(spotId) {
       const spot = SPOTS.find((s) => s.id === spotId);
       if (!spot) return;
-      const rule = getSpotRule(spot);
+      const rule = loadRules(spot.id);
       modalMode = "edit";
       addModalTitle.textContent = "Correct Spot";
       reqStatus.hidden = true;
