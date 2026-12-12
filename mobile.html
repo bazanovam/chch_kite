@@ -1425,7 +1425,7 @@
             const avgKn = cur.wind_speed_10m;
             const gustKn = cur.wind_gusts_10m ?? avgKn;
             const rot = (cur.wind_direction_10m + 180) % 360;
-            windLine = `<strong style="color:${wgWindColor(avgKn)};font-size:0.98rem;">${convertWind(avgKn)}</strong> <span class="fc-gust-sm">${convertWind(gustKn)}</span> <span>${uLbl} ${degToCard(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
+            windLine = `<strong style="color:${wgWindColor(avgKn)};font-size:0.98rem;">${convertWind(avgKn)}</strong> <span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span> <span>${uLbl} ${degToCard(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
           }
 
           windSvg = `
