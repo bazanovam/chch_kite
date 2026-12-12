@@ -373,6 +373,13 @@
       flex-shrink: 0;
     }
 
+    .spot-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
     .sema-dot {
       width: 8px;
       height: 8px;
@@ -1415,50 +1422,38 @@
       return { tideLine, svgHtml };
     }
 
-    function getCitySemaphoreHtml(city, citySpots) {
-      let best = null;
-      let bestScore = -1;
-
-      for (const s of citySpots) {
-        const d = forecasts[s.id];
-        const cur = d?.current;
-        if (!cur || cur.wind_speed_10m == null || cur.wind_direction_10m == null) continue;
-        const r = loadRules(s.id);
-        const curMs = isoMs(cur.time);
-
-        const spState =
-          cur.wind_speed_10m >= r.minWind
-            ? "on"
-            : cur.wind_speed_10m >= Math.max(8, r.minWind - 2)
-            ? "amber"
-            : "skip";
-        const drState = dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax)
-          ? "on"
-          : dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15)
-          ? "amber"
-          : "skip";
-        const tNow = tideCheck(curMs, r.tideRule, city);
-        const tSoon = !tNow.ok && tideCheck(curMs + 3600 * 1000, r.tideRule, city).ok;
-        const tdState = tNow.ok ? "on" : tSoon ? "amber" : "skip";
-
-        const pts = (st) => (st === "on" ? 2 : st === "amber" ? 1 : 0);
-        const score = pts(spState) + pts(drState) + pts(tdState) + (spState === "on" && drState === "on" && tdState === "on" ? 10 : 0);
-        if (score > bestScore) {
-          bestScore = score;
-          best = { spotName: s.name, spState, drState, tdState };
-        }
-      }
-
-      if (!best) {
+    function getSpotSemaphoreHtml(spot) {
+      const city = spot.city || "Christchurch";
+      const d = forecasts[spot.id];
+      const cur = d?.current;
+      if (!cur || cur.wind_speed_10m == null || cur.wind_direction_10m == null) {
         return `<span class="sema-dots" aria-label="Readiness loading"><span class="sema-dot"></span><span class="sema-dot"></span><span class="sema-dot"></span></span>`;
       }
+      const r = loadRules(spot.id);
+      const curMs = isoMs(cur.time);
+
+      const spState =
+        cur.wind_speed_10m >= r.minWind
+          ? "on"
+          : cur.wind_speed_10m >= Math.max(8, r.minWind - 2)
+          ? "amber"
+          : "skip";
+      const drState = dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax)
+        ? "on"
+        : dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15)
+        ? "amber"
+        : "skip";
+      const tNow = tideCheck(curMs, r.tideRule, city);
+      const tSoon = !tNow.ok && tideCheck(curMs + 3600 * 1000, r.tideRule, city).ok;
+      const tdState = tNow.ok ? "on" : tSoon ? "amber" : "skip";
+
       const lbl = (st) => (st === "on" ? "OK" : st === "amber" ? "Close" : "Skip");
-      const title = `${best.spotName}: Speed ${lbl(best.spState)} · Direction ${lbl(best.drState)} · Tide ${lbl(best.tdState)}`;
+      const title = `Speed: ${lbl(spState)} · Direction: ${lbl(drState)} · Tide: ${lbl(tdState)}`;
       return `
         <span class="sema-dots" title="${title}" aria-label="${title}">
-          <span class="sema-dot ${best.spState}"></span>
-          <span class="sema-dot ${best.drState}"></span>
-          <span class="sema-dot ${best.tdState}"></span>
+          <span class="sema-dot ${spState}"></span>
+          <span class="sema-dot ${drState}"></span>
+          <span class="sema-dot ${tdState}"></span>
         </span>
       `;
     }
@@ -1579,13 +1574,10 @@
       const widgetKey = `forecast:${city}`;
       const isOpen = Boolean(openWidgets[widgetKey]);
 
-      const semaHtml = getCitySemaphoreHtml(city, citySpots);
-
       return `
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
             <span class="fc-one-left">${tideObj ? tideObj.tideLine : `<span style="color:var(--muted)">Freshwater lake</span>`}</span>
-            ${semaHtml}
             <span class="fc-one-right">${windLine}</span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
@@ -1680,6 +1672,8 @@
         ? `https://maps.apple.com/?daddr=${spot.lat},${spot.lon}&q=${encodeURIComponent(spot.name)}`
         : `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lon}`;
 
+      const spotSemaHtml = getSpotSemaphoreHtml(spot);
+
       const html = `
         <div class="spot-item ${isOpen ? "open" : ""}">
           <div class="spot-btn" role="button" tabindex="0" data-spot="${spot.id}">
@@ -1690,12 +1684,15 @@
                 <span class="spot-sub">${subText}</span>
               </span>
             </span>
-            <a class="spot-dir-icon" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="Get directions to ${spot.name}" title="Get directions">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
-                <circle cx="12" cy="11" r="2.2"/>
-              </svg>
-            </a>
+            <span class="spot-right">
+              ${spotSemaHtml}
+              <a class="spot-dir-icon" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="Get directions to ${spot.name}" title="Get directions">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                  <circle cx="12" cy="11" r="2.2"/>
+                </svg>
+              </a>
+            </span>
           </div>
           <div class="windows-panel" ${isOpen ? "" : "hidden"}>
             <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
