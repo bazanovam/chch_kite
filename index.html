@@ -1628,8 +1628,15 @@
         } else {
           const nextWin = windowsAll.find((w) => w.startMs > curMs);
           if (nextWin) {
-            const hrsUntil = (nextWin.startMs - curMs) / 3600000;
-            subText = `next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)} hrs`;
+            const curDayMs = Date.parse(`${cur.time.slice(0, 10)}T00:00:00Z`);
+            const winDayMs = Date.parse(`${nextWin.items[0].t.slice(0, 10)}T00:00:00Z`);
+            const days = Math.round((winDayMs - curDayMs) / 86400000);
+            if (days >= 1) {
+              subText = `next in ${days} ${days === 1 ? "day" : "days"}`;
+            } else {
+              const h = Math.max(1, Math.round((nextWin.startMs - curMs) / 3600000));
+              subText = `next in ${h} ${h === 1 ? "hr" : "hrs"}`;
+            }
           }
         }
       }
