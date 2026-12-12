@@ -366,6 +366,34 @@
       font-weight: 600;
     }
 
+    .sema-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .sema-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .sema-dot.on {
+      background: var(--green);
+      box-shadow: 0 0 6px rgba(34, 197, 94, 0.55);
+    }
+
+    .sema-dot.amber {
+      background: var(--amber);
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
+    }
+
+    .sema-dot.skip {
+      background: var(--red);
+    }
+
     .tide-bar-body {
       padding: 4px 10px 10px;
       border-top: 1px solid var(--border);
@@ -1387,7 +1415,56 @@
       return { tideLine, svgHtml };
     }
 
-    function buildForecastTileHtml(city, data, spot, nowMs) {
+    function getCitySemaphoreHtml(city, citySpots) {
+      let best = null;
+      let bestScore = -1;
+
+      for (const s of citySpots) {
+        const d = forecasts[s.id];
+        const cur = d?.current;
+        if (!cur || cur.wind_speed_10m == null || cur.wind_direction_10m == null) continue;
+        const r = loadRules(s.id);
+        const curMs = isoMs(cur.time);
+
+        const spState =
+          cur.wind_speed_10m >= r.minWind
+            ? "on"
+            : cur.wind_speed_10m >= Math.max(8, r.minWind - 2)
+            ? "amber"
+            : "skip";
+        const drState = dirOk(cur.wind_direction_10m, r.dirMin, r.dirMax)
+          ? "on"
+          : dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15)
+          ? "amber"
+          : "skip";
+        const tNow = tideCheck(curMs, r.tideRule, city);
+        const tSoon = !tNow.ok && tideCheck(curMs + 3600 * 1000, r.tideRule, city).ok;
+        const tdState = tNow.ok ? "on" : tSoon ? "amber" : "skip";
+
+        const pts = (st) => (st === "on" ? 2 : st === "amber" ? 1 : 0);
+        const score = pts(spState) + pts(drState) + pts(tdState) + (spState === "on" && drState === "on" && tdState === "on" ? 10 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = { spotName: s.name, spState, drState, tdState };
+        }
+      }
+
+      if (!best) {
+        return `<span class="sema-dots" aria-label="Readiness loading"><span class="sema-dot"></span><span class="sema-dot"></span><span class="sema-dot"></span></span>`;
+      }
+      const lbl = (st) => (st === "on" ? "OK" : st === "amber" ? "Close" : "Skip");
+      const title = `${best.spotName}: Speed ${lbl(best.spState)} · Direction ${lbl(best.drState)} · Tide ${lbl(best.tdState)}`;
+      return `
+        <span class="sema-dots" title="${title}" aria-label="${title}">
+          <span class="sema-dot ${best.spState}"></span>
+          <span class="sema-dot ${best.drState}"></span>
+          <span class="sema-dot ${best.tdState}"></span>
+        </span>
+      `;
+    }
+
+    function buildForecastTileHtml(city, data, citySpots, nowMs) {
+      const spot = citySpots[0];
       const tideObj = city === "Lincoln" ? null : buildCompactTideSvg(city, nowMs);
       let windLine = "—";
       let windSvg = "";
@@ -1502,10 +1579,13 @@
       const widgetKey = `forecast:${city}`;
       const isOpen = Boolean(openWidgets[widgetKey]);
 
+      const semaHtml = getCitySemaphoreHtml(city, citySpots);
+
       return `
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
             <span class="fc-one-left">${tideObj ? tideObj.tideLine : `<span style="color:var(--muted)">Freshwater lake</span>`}</span>
+            ${semaHtml}
             <span class="fc-one-right">${windLine}</span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
@@ -1665,7 +1745,7 @@
               : "";
 
           const folded = !expandedCities[city];
-          const forecastTileHtml = buildForecastTileHtml(city, firstData, citySpots[0], Date.now());
+          const forecastTileHtml = buildForecastTileHtml(city, firstData, citySpots, Date.now());
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
