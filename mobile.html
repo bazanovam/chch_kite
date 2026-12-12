@@ -1698,46 +1698,64 @@
           if (sRes.ok) SPOTS = await sRes.json();
         }
         const isWg = currentModel.startsWith("wg:");
+        let cachedStatic = null;
+        const hasCustomKey = Boolean(localStorage.getItem(STORAGE_WG_KEY));
+        if (!hasCustomKey) {
+          try {
+            const cRes = await fetch(`forecasts.json?t=${Date.now()}`);
+            if (cRes.ok) cachedStatic = await cRes.json();
+          } catch {}
+        }
+
         if (isWg) {
           const wgModel = currentModel.slice(3);
-          const headers = { Authorization: `Bearer ${getWgKey()}` };
-          let chchCache = null;
-          await Promise.all(
-            SPOTS.map(async (spot) => {
-              const isChch = (spot.city || "Christchurch") === "Christchurch" && !spot.wgUsePoint;
-              if (isChch) {
-                if (!chchCache) {
-                  chchCache = (async () => {
-                    const url =
-                      wgModel === "mix"
-                        ? "https://api.windguru.cz/v1/forecast/spot/6381/mix"
-                        : `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`;
-                    const res = await fetch(url, { headers });
-                    if (res.headers.get("X-Test-Data") === "1") isTestData = true;
-                    if (!res.ok) return null;
-                    return normalizeWindguruResponse(await res.json());
-                  })();
-                }
-                const norm = await chchCache;
-                if (norm) forecasts[spot.id] = norm;
-              } else {
-                const wgId = spot.wgSpotId;
-                const url = wgId
-                  ? wgModel === "mix"
-                    ? `https://api.windguru.cz/v1/forecast/spot/${wgId}/mix`
-                    : `https://api.windguru.cz/v1/forecast/spot/${wgId}?models=${encodeURIComponent(wgModel)}`
-                  : wgModel === "mix"
-                  ? `https://api.windguru.cz/v1/forecast/point/mix?lat=${spot.lat}&lon=${spot.lon}`
-                  : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
-                const res = await fetch(url, { headers });
-                if (res.headers.get("X-Test-Data") === "1") isTestData = true;
-                if (res.ok) {
-                  const norm = normalizeWindguruResponse(await res.json());
+          const staticModelData = cachedStatic?.models?.[wgModel];
+          if (staticModelData && SPOTS.every((s) => staticModelData[s.id])) {
+            isTestData = Boolean(cachedStatic.isTestData);
+            for (const spot of SPOTS) {
+              const norm = normalizeWindguruResponse(staticModelData[spot.id]);
+              if (norm) forecasts[spot.id] = norm;
+            }
+          } else {
+            const headers = { Authorization: `Bearer ${getWgKey()}` };
+            let chchCache = null;
+            await Promise.all(
+              SPOTS.map(async (spot) => {
+                const isChch = (spot.city || "Christchurch") === "Christchurch" && !spot.wgUsePoint;
+                if (isChch) {
+                  if (!chchCache) {
+                    chchCache = (async () => {
+                      const url =
+                        wgModel === "mix"
+                          ? "https://api.windguru.cz/v1/forecast/spot/6381/mix"
+                          : `https://api.windguru.cz/v1/forecast/spot/6381?models=${encodeURIComponent(wgModel)}`;
+                      const res = await fetch(url, { headers });
+                      if (res.headers.get("X-Test-Data") === "1") isTestData = true;
+                      if (!res.ok) return null;
+                      return normalizeWindguruResponse(await res.json());
+                    })();
+                  }
+                  const norm = await chchCache;
                   if (norm) forecasts[spot.id] = norm;
+                } else {
+                  const wgId = spot.wgSpotId;
+                  const url = wgId
+                    ? wgModel === "mix"
+                      ? `https://api.windguru.cz/v1/forecast/spot/${wgId}/mix`
+                      : `https://api.windguru.cz/v1/forecast/spot/${wgId}?models=${encodeURIComponent(wgModel)}`
+                    : wgModel === "mix"
+                    ? `https://api.windguru.cz/v1/forecast/point/mix?lat=${spot.lat}&lon=${spot.lon}`
+                    : `https://api.windguru.cz/v1/forecast/point?lat=${spot.lat}&lon=${spot.lon}&models=${encodeURIComponent(wgModel)}`;
+                  const res = await fetch(url, { headers });
+                  if (res.headers.get("X-Test-Data") === "1") isTestData = true;
+                  if (res.ok) {
+                    const norm = normalizeWindguruResponse(await res.json());
+                    if (norm) forecasts[spot.id] = norm;
+                  }
                 }
-              }
-            })
-          );
+              })
+            );
+          }
         } else {
           const modelParam = currentModel !== "best_match" ? `&models=${encodeURIComponent(currentModel)}` : "";
           await Promise.all(
@@ -1768,27 +1786,39 @@
           tideEventsByCity.Christchurch = savedLinz;
           tideEventsByCity.Auckland = savedLinz;
         } else {
-          const wgHeaders = { Authorization: `Bearer ${getWgKey()}` };
-          const citySpotMap = [
-            { city: "Christchurch", spotId: 6381 },
-            { city: "Auckland", spotId: 25739 }
-          ];
-          await Promise.all(
-            citySpotMap.map(async ({ city, spotId }) => {
-              try {
-                const tRes = await fetch(`https://api.windguru.cz/v1/tides/spot/${spotId}`, { headers: wgHeaders });
-                if (tRes.ok) {
-                  const tData = await tRes.json();
-                  if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
-                    tideEventsByCity[city] = tData.extremes.map((e) => ({
-                      ms: Date.parse(e.time),
-                      type: e.type === "high" ? "H" : "L"
-                    }));
+          const staticTides = cachedStatic?.tides;
+          if (staticTides?.Christchurch?.extremes?.length) {
+            for (const [city, tData] of Object.entries(staticTides)) {
+              if (Array.isArray(tData?.extremes) && tData.extremes.length > 0) {
+                tideEventsByCity[city] = tData.extremes.map((e) => ({
+                  ms: Date.parse(e.time),
+                  type: e.type === "high" ? "H" : "L"
+                }));
+              }
+            }
+          } else {
+            const wgHeaders = { Authorization: `Bearer ${getWgKey()}` };
+            const citySpotMap = [
+              { city: "Christchurch", spotId: 6381 },
+              { city: "Auckland", spotId: 25739 }
+            ];
+            await Promise.all(
+              citySpotMap.map(async ({ city, spotId }) => {
+                try {
+                  const tRes = await fetch(`https://api.windguru.cz/v1/tides/spot/${spotId}`, { headers: wgHeaders });
+                  if (tRes.ok) {
+                    const tData = await tRes.json();
+                    if (Array.isArray(tData.extremes) && tData.extremes.length > 0) {
+                      tideEventsByCity[city] = tData.extremes.map((e) => ({
+                        ms: Date.parse(e.time),
+                        type: e.type === "high" ? "H" : "L"
+                      }));
+                    }
                   }
-                }
-              } catch {}
-            })
-          );
+                } catch {}
+              })
+            );
+          }
           if (!tideEventsByCity.Christchurch?.length) {
             const firstTime = forecasts[SPOTS[0]?.id]?.hourly?.time?.[0];
             tideEventsByCity.Christchurch = loadTides(firstTime ? isoMs(firstTime) : Date.now());
