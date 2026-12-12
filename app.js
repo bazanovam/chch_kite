@@ -84,6 +84,18 @@ function degToCardinal(deg) {
   return dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
 }
 
+function windCompassSvg(deg, size = 22) {
+  const d = ((deg % 360) + 360) % 360;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="display:inline-block;vertical-align:middle;flex-shrink:0;margin-left:4px;" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5" fill="rgba(56,189,248,0.12)" stroke="rgba(148,184,218,0.5)" stroke-width="1.4"/>
+    <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2" stroke="rgba(148,184,218,0.5)" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="12" cy="12" r="1.4" fill="#93acc4"/>
+    <g transform="rotate(${d.toFixed(1)} 12 12)">
+      <polygon points="12,10 9.1,1.2 12,3.1 14.9,1.2" fill="#facc15" stroke="#08121e" stroke-width="0.6" stroke-linejoin="round"/>
+    </g>
+  </svg>`;
+}
+
 function directionMatches(deg, minDeg, maxDeg) {
   const d = ((deg % 360) + 360) % 360;
   if (minDeg <= maxDeg) return d >= minDeg && d <= maxDeg;
@@ -669,7 +681,7 @@ function buildCityGraphHtml(city, spot, nowMs) {
     const avgKn = cur.wind_speed_10m;
     const gustKn = cur.wind_gusts_10m ?? avgKn;
     const rot = (cur.wind_direction_10m + 180) % 360;
-    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span></span> <span>${unitLabel()} ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="margin-left:4px;transform: rotate(${rot}deg)">↑</span>`;
+    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span></span> <span>${unitLabel()} ${degToCardinal(cur.wind_direction_10m)}</span>${windCompassSvg(cur.wind_direction_10m, 22)}`;
   }
 
   return `
@@ -816,7 +828,7 @@ function renderSelectedSpotCards() {
                   <span style="font-size:0.85rem;font-weight:500;">${uLbl}</span>
                 </div>
                 <div class="dir-cell small">
-                  <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
+                  ${windCompassSvg(cur.wind_direction_10m, 22)}
                   <strong>${degToCardinal(cur.wind_direction_10m)}</strong> (${Math.round(cur.wind_direction_10m)}°)
                 </div>
               </div>
@@ -860,7 +872,7 @@ function renderSelectedSpotCards() {
                               <strong style="color:${wgWindColor(avgWind)};font-size:1rem;">${convertWind(avgWind)}</strong>
                               <span class="fc-gust-sm" style="color:${wgWindColor(maxGust)}">${convertWind(maxGust)}</span>
                             </span>
-                            ${unitLabel()} ${degToCardinal(midDir)} <span class="arrow" style="margin-left:4px;transform:rotate(${wRot}deg)">↑</span>
+                            ${unitLabel()} ${degToCardinal(midDir)}${windCompassSvg(midDir, 20)}
                             · ${first.tide.label}
                           </div>
                         </div>
@@ -1042,7 +1054,7 @@ function renderHourlySection() {
           <td>${convertWind(e.gu, 1)} ${unitLabel()}</td>
           <td>
             <span class="status-chip ${dirChipClass}">
-              <span class="arrow" style="transform: rotate(${arrowRot}deg)">↑</span>
+              ${windCompassSvg(e.dr, 18)}
               ${degToCardinal(e.dr)} (${Math.round(e.dr)}°)
             </span>
           </td>
