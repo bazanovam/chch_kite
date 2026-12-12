@@ -219,29 +219,37 @@
       text-align: left;
     }
 
-    .tide-bar-title {
-      color: var(--text);
-      font-weight: 700;
-      font-size: 0.94rem;
-      flex-shrink: 0;
-    }
-
-    .tide-bar-summary {
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.78rem;
+    .forecast-col-left {
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
+      align-items: flex-start;
       gap: 2px;
       font-variant-numeric: tabular-nums;
       min-width: 0;
     }
 
-    .summary-row {
+    .forecast-col-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .fc-main {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+    }
+
+    .fc-sub {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
       white-space: nowrap;
     }
 
@@ -1004,9 +1012,12 @@
 
       const nextTwo = events.filter((ev) => ev.ms >= nowMs - 10 * 60 * 1000).slice(0, 2);
       const nextSummary = nextTwo
-        .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "H" : "L"} ${fmtHHMM(ev.ms)}</span>`)
+        .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "High" : "Low"} ${fmtHHMM(ev.ms)}</span>`)
         .join(" · ");
-      const summaryHtml = `<span style="color:${nowTide.incoming ? "#38bdf8" : "#f59e0b"}">${nowTide.incoming ? "↑" : "↓"}</span> ${nextSummary}`;
+      const tideTop = nowTide.incoming
+        ? `<span style="color:#38bdf8">Incoming ↑</span>`
+        : `<span style="color:#f59e0b">Outgoing ↓</span>`;
+      const tideSub = nextSummary || "—";
 
       const labelsHtml = events
         .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
@@ -1050,12 +1061,13 @@
         </svg>
       `;
 
-      return { summaryHtml, svgHtml };
+      return { tideTop, tideSub, svgHtml };
     }
 
     function buildForecastTileHtml(city, data, spot, nowMs) {
       const tideObj = buildCompactTideSvg(city, nowMs);
-      let windSummary = "";
+      let windTop = "—";
+      let windSub = "";
       let windSvg = "";
 
       if (data?.hourly?.time?.length && spot) {
@@ -1137,11 +1149,13 @@
           const peakPt = futurePts.reduce((best, p) => (p.sp > best.sp ? p : best), futurePts[0] || pts[0]);
           const cur = data.current;
           const uLbl = unitLabel();
-          const curText = cur?.wind_speed_10m != null
-            ? `<strong style="color:${wgWindColor(cur.wind_speed_10m)}">${convertWind(cur.wind_speed_10m)}</strong> <span style="color:var(--muted)">${convertWind(cur.wind_gusts_10m ?? cur.wind_speed_10m)}</span> ${uLbl} ${degToCard(cur.wind_direction_10m)}`
-            : "";
-          const peakText = peakPt ? `Peak <strong style="color:${wgWindColor(peakPt.sp)}">${convertWind(peakPt.sp)}</strong> @ ${String(peakPt.hr).padStart(2, "0")}h` : "";
-          windSummary = [curText, peakText].filter(Boolean).join(" · ");
+          if (cur?.wind_speed_10m != null) {
+            const rot = (cur.wind_direction_10m + 180) % 360;
+            windTop = `<strong style="color:${wgWindColor(cur.wind_speed_10m)}">${convertWind(cur.wind_speed_10m)}</strong> ${uLbl} ${degToCard(cur.wind_direction_10m)} <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
+          }
+          if (peakPt) {
+            windSub = `Max <strong style="color:${wgWindColor(peakPt.sp)}">${convertWind(peakPt.sp)}</strong> ${uLbl} @ ${String(peakPt.hr).padStart(2, "0")}h`;
+          }
 
           windSvg = `
             <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Wind timeline">
@@ -1172,13 +1186,13 @@
       return `
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
-            <span class="tide-bar-title">Forecast</span>
-            <span class="summary-row">
-              <span class="tide-bar-summary">
-                ${windSummary ? `<span>${windSummary}</span>` : ""}
-                ${tideObj?.summaryHtml ? `<span>${tideObj.summaryHtml}</span>` : ""}
-              </span>
-              <span class="chev" style="transform:${isOpen ? "none" : "rotate(-90deg)"}">▼</span>
+            <span class="forecast-col-left">
+              <span class="fc-main">${tideObj?.tideTop || "Tide"}</span>
+              <span class="fc-sub">${tideObj?.tideSub || "—"}</span>
+            </span>
+            <span class="forecast-col-right">
+              <span class="fc-main">${windTop}</span>
+              <span class="fc-sub">${windSub}</span>
             </span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
