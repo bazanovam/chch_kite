@@ -723,14 +723,10 @@
       </h1>
       <div class="actions">
         <select id="modelSelect" class="btn" aria-label="Model">
-          <option value="wg:mix">WG Mix</option>
-          <option value="wg:gfs">WG GFS</option>
-          <option value="wg:ifs">WG IFS</option>
-          <option value="wg:icon">WG ICON</option>
-          <option value="gfs_seamless">GFS</option>
-          <option value="best_match">Best</option>
-          <option value="ecmwf_ifs025">ECMWF</option>
-          <option value="icon_seamless">ICON</option>
+          <option value="wg:mix">Mix</option>
+          <option value="wg:gfs">GFS</option>
+          <option value="wg:ifs">IFS</option>
+          <option value="wg:icon">ICON</option>
         </select>
         <select id="unitSelect" class="btn" aria-label="Wind unit">
           <option value="kn">kn</option>
@@ -828,7 +824,9 @@
     const openWidgets = {}; // e.g. "forecast:Christchurch": true
     let tideEventsByCity = {};
     let isTestData = false;
-    let currentModel = localStorage.getItem(STORAGE_MODEL_KEY) || "wg:mix";
+    const VALID_MODELS = new Set(["wg:mix", "wg:gfs", "wg:ifs", "wg:icon"]);
+    const savedModel = localStorage.getItem(STORAGE_MODEL_KEY);
+    let currentModel = VALID_MODELS.has(savedModel) ? savedModel : "wg:mix";
     let currentUnit = localStorage.getItem(STORAGE_UNIT_KEY) || "kn";
     const forecasts = {};
 
