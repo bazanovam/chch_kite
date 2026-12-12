@@ -25,14 +25,17 @@ jobs:
           WG_API_KEY: ${{ secrets.WG_API_KEY }}
         run: node scripts/fetch-forecasts.mjs
 
-      - name: Commit and push forecasts.json
+      - name: Fetch Christchurch live weather (mpyc.nz)
+        run: node scripts/fetch-chch-live.mjs
+
+      - name: Commit and push forecasts.json and chch_live.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add forecasts.json
+          git add forecasts.json chch_live.json
           if git diff --staged --quiet; then
-            echo "No changes to forecasts.json"
+            echo "No changes"
           else
-            git commit -m "Update forecasts.json"
+            git commit -m "Update forecasts.json and chch_live.json"
             git push
           fi

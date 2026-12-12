@@ -1,14 +1,14 @@
 {
-  "updatedAt": "2026-12-12T20:40:56.218Z",
+  "updatedAt": "2026-12-12T23:01:22.866686Z",
   "station": "Scott Park Weather",
   "stationUrl": "https://mpyc.nz/weather/",
-  "datetime": "13/12/26 09:40:00",
-  "epoch": 1797108000,
-  "tempC": 14.1,
-  "windKn": 11,
-  "gustKn": 14,
-  "dirDeg": 71,
+  "datetime": "13/12/26 12:00:00",
+  "epoch": 1797116400.0,
+  "tempC": 15.4,
+  "windKn": 10.0,
+  "gustKn": 12.0,
+  "dirDeg": 75.0,
   "compass": "ENE",
-  "rainRateMmHr": 0,
-  "humidityPct": 55
+  "rainRateMmHr": 0.0,
+  "humidityPct": 51.0
 }
