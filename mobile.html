@@ -78,12 +78,13 @@
 
     .city-row {
       width: 100%;
+      min-height: 48px;
       border: 1px solid rgba(148, 184, 218, 0.28);
       background: linear-gradient(135deg, #1b334e 0%, #152940 100%);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
       color: var(--text);
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -205,52 +206,46 @@
 
     .tide-bar-btn {
       width: 100%;
-      min-height: 56px;
+      min-height: 48px;
       border: none;
       background: transparent;
       color: inherit;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      font-size: 0.85rem;
+      gap: 8px;
+      font-size: 0.82rem;
       cursor: pointer;
       text-align: left;
     }
 
-    .forecast-col-left {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
-      font-variant-numeric: tabular-nums;
-      min-width: 0;
-    }
-
-    .forecast-col-right {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 2px;
-      font-variant-numeric: tabular-nums;
-      flex-shrink: 0;
-    }
-
-    .fc-main {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: var(--text);
+    .fc-one-left {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      font-size: 0.78rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      min-width: 0;
     }
 
-    .fc-sub {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--muted);
+    .fc-one-right {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      font-size: 0.82rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .fc-gust-sm {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .tide-bar-body {
@@ -305,7 +300,7 @@
 
     .spot-btn {
       width: 100%;
-      min-height: 44px;
+      min-height: 48px;
       border: none;
       background: transparent;
       color: inherit;
@@ -1046,12 +1041,9 @@
 
       const nextTwo = events.filter((ev) => ev.ms >= nowMs - 10 * 60 * 1000).slice(0, 2);
       const nextSummary = nextTwo
-        .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "High" : "Low"} ${fmtHHMM(ev.ms)}</span>`)
-        .join(" · ");
-      const tideTop = nowTide.incoming
-        ? `<span style="color:#38bdf8">Incoming ↑</span>`
-        : `<span style="color:#f59e0b">Outgoing ↓</span>`;
-      const tideSub = nextSummary || "—";
+        .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "H:" : "L:"} ${fmtHHMM(ev.ms)}</span>`)
+        .join(" ");
+      const tideLine = `<span style="color:${nowTide.incoming ? "#38bdf8" : "#f59e0b"}">${nowTide.incoming ? "↑" : "↓"}</span> ${nextSummary || "—"}`;
 
       const labelsHtml = events
         .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
@@ -1095,13 +1087,12 @@
         </svg>
       `;
 
-      return { tideTop, tideSub, svgHtml };
+      return { tideLine, svgHtml };
     }
 
     function buildForecastTileHtml(city, data, spot, nowMs) {
       const tideObj = buildCompactTideSvg(city, nowMs);
-      let windTop = "—";
-      let windSub = "";
+      let windLine = "—";
       let windSvg = "";
 
       if (data?.hourly?.time?.length && spot) {
@@ -1179,16 +1170,13 @@
             })
             .join("");
 
-          const futurePts = pts.filter((p) => p.ms >= nowMs - 30 * 60 * 1000);
-          const peakPt = futurePts.reduce((best, p) => (p.sp > best.sp ? p : best), futurePts[0] || pts[0]);
           const cur = data.current;
           const uLbl = unitLabel();
           if (cur?.wind_speed_10m != null) {
+            const avgKn = cur.wind_speed_10m;
+            const gustKn = cur.wind_gusts_10m ?? avgKn;
             const rot = (cur.wind_direction_10m + 180) % 360;
-            windTop = `<strong style="color:${wgWindColor(cur.wind_speed_10m)}">${convertWind(cur.wind_speed_10m)}</strong> ${uLbl} ${degToCard(cur.wind_direction_10m)} <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
-          }
-          if (peakPt) {
-            windSub = `Max <strong style="color:${wgWindColor(peakPt.sp)}">${convertWind(peakPt.sp)}</strong> ${uLbl} @ ${String(peakPt.hr).padStart(2, "0")}h`;
+            windLine = `<strong style="color:${wgWindColor(avgKn)};font-size:0.98rem;">${convertWind(avgKn)}</strong> <span class="fc-gust-sm">${convertWind(gustKn)}</span> <span>${uLbl} ${degToCard(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
           }
 
           windSvg = `
@@ -1220,14 +1208,8 @@
       return `
         <div class="tide-bar">
           <button class="tide-bar-btn" type="button" data-widget="${widgetKey}" aria-expanded="${isOpen}">
-            <span class="forecast-col-left">
-              <span class="fc-main">${tideObj?.tideTop || "Tide"}</span>
-              <span class="fc-sub">${tideObj?.tideSub || "—"}</span>
-            </span>
-            <span class="forecast-col-right">
-              <span class="fc-main">${windTop}</span>
-              <span class="fc-sub">${windSub}</span>
-            </span>
+            <span class="fc-one-left">${tideObj?.tideLine || "—"}</span>
+            <span class="fc-one-right">${windLine}</span>
           </button>
           <div class="tide-bar-body" ${isOpen ? "" : "hidden"}>
             ${windSvg}
