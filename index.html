@@ -375,15 +375,10 @@
       display: none;
     }
 
-    .tide-svg {
-      width: 100%;
-      height: 54px;
-      display: block;
-    }
-
+    .tide-svg,
     .wind-svg {
       width: 100%;
-      height: 88px;
+      height: auto;
       display: block;
     }
 
@@ -1356,7 +1351,7 @@
         .join("");
 
       const svgHtml = `
-        <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
+        <svg class="tide-svg" viewBox="0 0 ${W} ${H}" aria-label="Tide graph">
           <defs>
             <linearGradient id="tideGreen-${city}" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
@@ -1479,7 +1474,7 @@
           }
 
           windSvg = `
-            <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Wind timeline">
+            <svg class="wind-svg" viewBox="0 0 ${W} ${H}" aria-label="Wind timeline">
               <defs>
                 <linearGradient id="windFill-${spot.id}" gradientUnits="userSpaceOnUse" x1="0" y1="${topPad + plotH}" x2="0" y2="${topPad}">
                   ${fillStopsHtml}
@@ -2003,8 +1998,8 @@
         try {
           const payload = {
             access_key: WEB3FORMS_KEY,
-            subject: `Go Kiting! ${actionLabel}: ${name} (${city})`,
-            from_name: senderName || "Go Kiting! App",
+            subject: `Kite ON ${actionLabel}: ${name} (${city})`,
+            from_name: senderName || "Kite ON App",
             request_type: actionLabel,
             spot: name,
             city,
