@@ -70,6 +70,118 @@
       cursor: pointer;
     }
 
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      width: 32px;
+      height: 31px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 10, 18, 0.78);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid rgba(148, 184, 218, 0.28);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .modal-form {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .m-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .m-field input,
+    .m-field select,
+    .m-field textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+
+    .m-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .m-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      font-weight: 650;
+      cursor: pointer;
+      background: var(--card-open);
+      color: var(--text);
+    }
+
+    .m-btn.primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
     .city-group {
       display: flex;
       flex-direction: column;
@@ -565,10 +677,70 @@
           <option value="ms">m/s</option>
           <option value="kmh">km/h</option>
         </select>
+        <button id="addSpotBtn" class="icon-btn" type="button" aria-label="Request new spot" title="Request new spot">+</button>
       </div>
     </header>
 
     <div id="cityGroups" style="display:flex;flex-direction:column;gap:12px;"></div>
+  </div>
+
+  <div id="addSpotModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addSpotTitle">
+      <div class="modal-head">
+        <h2 id="addSpotTitle">Request New Spot</h2>
+        <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <form id="addSpotForm" class="modal-form">
+        <div class="m-row">
+          <label class="m-field">
+            <span>Spot Name *</span>
+            <input type="text" id="reqName" required placeholder="e.g. Raglan" />
+          </label>
+          <label class="m-field">
+            <span>City / Region *</span>
+            <input type="text" id="reqCity" required placeholder="e.g. Waikato" />
+          </label>
+        </div>
+        <label class="m-field">
+          <span>Windguru Link *</span>
+          <input type="url" id="reqWgUrl" required placeholder="https://www.windguru.cz/..." />
+        </label>
+        <div class="m-row">
+          <label class="m-field">
+            <span>Wind Direction *</span>
+            <select id="reqDir">
+              <option value="Eastish (60°-120°)">Eastish (60°–120°)</option>
+              <option value="Northish (315°-45°)">Northish (315°–45°)</option>
+              <option value="NWish (285°-345°)">NWish (285°–345°)</option>
+              <option value="Westish (240°-300°)">Westish (240°–300°)</option>
+              <option value="SWish (195°-260°)">SWish (195°–260°)</option>
+              <option value="Other (specify in notes)">Other (in notes)</option>
+            </select>
+          </label>
+          <label class="m-field">
+            <span>Min Wind (kn)</span>
+            <input type="number" id="reqMinWind" value="12" min="5" max="35" />
+          </label>
+        </div>
+        <label class="m-field">
+          <span>Tide Rule *</span>
+          <select id="reqTide">
+            <option value="any">Any tide / No tide</option>
+            <option value="3h_before_high_or_low">3h before High or Low</option>
+            <option value="2h_around_high">2h before &amp; after High</option>
+            <option value="3h_before_high">3h before High only</option>
+          </select>
+        </label>
+        <label class="m-field">
+          <span>Location / Maps Link &amp; Notes</span>
+          <textarea id="reqNotes" rows="2" placeholder="Google/Apple Maps link, parking, hazards…"></textarea>
+        </label>
+        <div id="reqStatus" class="empty" hidden></div>
+        <div class="modal-actions">
+          <button type="submit" class="m-btn primary">Send Request</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script>
@@ -1544,6 +1716,69 @@
       currentUnit = unitSelect.value;
       localStorage.setItem(STORAGE_UNIT_KEY, currentUnit);
       render();
+    });
+
+    // Add Spot Request Modal
+    // Optional: paste a Formspree URL or Web3Forms access key to email directly without GitHub login
+    const FORMSPREE_URL = "";
+    const addModal = document.getElementById("addSpotModal");
+    const addForm = document.getElementById("addSpotForm");
+    const reqStatus = document.getElementById("reqStatus");
+
+    document.getElementById("addSpotBtn").addEventListener("click", () => {
+      reqStatus.hidden = true;
+      addModal.hidden = false;
+    });
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      addModal.hidden = true;
+    });
+    addModal.addEventListener("click", (e) => {
+      if (e.target === addModal) addModal.hidden = true;
+    });
+
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("reqName").value.trim();
+      const city = document.getElementById("reqCity").value.trim();
+      const wgUrl = document.getElementById("reqWgUrl").value.trim();
+      const dir = document.getElementById("reqDir").value;
+      const minWind = document.getElementById("reqMinWind").value;
+      const tide = document.getElementById("reqTide").value;
+      const notes = document.getElementById("reqNotes").value.trim();
+
+      const body = [
+        `**Spot:** ${name}`,
+        `**City:** ${city}`,
+        `**Windguru:** ${wgUrl}`,
+        `**Direction:** ${dir}`,
+        `**Min Wind:** ${minWind} kn`,
+        `**Tide Rule:** ${tide}`,
+        `**Notes / Maps:** ${notes || "—"}`
+      ].join("\n");
+
+      if (FORMSPREE_URL) {
+        try {
+          const res = await fetch(FORMSPREE_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ name, city, wgUrl, dir, minWind, tide, notes })
+          });
+          if (res.ok) {
+            reqStatus.textContent = "Request sent! Thank you.";
+            reqStatus.hidden = false;
+            addForm.reset();
+            return;
+          }
+        } catch {}
+      }
+
+      const ghIssueUrl =
+        `https://github.com/bazanovam/chch_kite/issues/new` +
+        `?title=${encodeURIComponent(`New Spot Request: ${name} (${city})`)}` +
+        `&body=${encodeURIComponent(body)}`;
+      window.open(ghIssueUrl, "_blank", "noopener,noreferrer");
+      addModal.hidden = true;
+      addForm.reset();
     });
 
     render();
