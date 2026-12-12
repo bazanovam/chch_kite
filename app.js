@@ -472,12 +472,12 @@ function buildTideSvg(city, nowMs) {
 
   const events = getCityTides(city);
   const startMs = nowMs - 3 * 3600 * 1000;
-  const endMs = nowMs + 72 * 3600 * 1000;
+  const endMs = nowMs + 93 * 3600 * 1000;
   const spanMs = endMs - startMs;
-  const W = 1080;
-  const H = 56;
-  const midY = 28;
-  const amp = 13;
+  const W = 1140;
+  const H = 60;
+  const midY = 30;
+  const amp = 14;
   const xFor = (ms) => ((ms - startMs) / spanMs) * W;
 
   function valAt(ms) {
@@ -495,8 +495,8 @@ function buildTideSvg(city, nowMs) {
   }
 
   const pts = [];
-  for (let i = 0; i <= 300; i++) {
-    const ms = startMs + (spanMs * i) / 300;
+  for (let i = 0; i <= 384; i++) {
+    const ms = startMs + (spanMs * i) / 384;
     pts.push({ x: xFor(ms), y: midY - valAt(ms) * amp });
   }
 
@@ -546,7 +546,7 @@ function buildTideSvg(city, nowMs) {
     .join("");
 
   const svgHtml = `
-    <svg class="tide-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Tide graph">
+    <svg class="tide-svg" viewBox="0 0 ${W} ${H}" aria-label="Tide graph">
       <defs>
         <linearGradient id="tideGreen-${city}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#22c55e" stop-opacity="0.65"/>
@@ -574,7 +574,7 @@ function buildTideSvg(city, nowMs) {
 function buildWindSvg(city, data, spotId, nowMs) {
   if (!data?.hourly?.time) return "";
   const startMs = nowMs - 3 * 3600 * 1000;
-  const endMs = nowMs + 72 * 3600 * 1000;
+  const endMs = nowMs + 93 * 3600 * 1000;
   const spanMs = endMs - startMs;
   const pts = [];
 
@@ -590,8 +590,8 @@ function buildWindSvg(city, data, spotId, nowMs) {
   }
   if (pts.length < 2) return "";
 
-  const W = 1080;
-  const H = 100;
+  const W = 1140;
+  const H = 104;
   const topPad = 15;
   const botPad = 30;
   const plotH = H - topPad - botPad;
@@ -639,7 +639,7 @@ function buildWindSvg(city, data, spotId, nowMs) {
     .join("");
 
   return `
-    <svg class="wind-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Wind timeline">
+    <svg class="wind-svg" viewBox="0 0 ${W} ${H}" aria-label="Wind timeline">
       <defs>
         <linearGradient id="windFill-${city}-${spotId}" gradientUnits="userSpaceOnUse" x1="0" y1="${topPad + plotH}" x2="0" y2="${topPad}">${fillStopsHtml}</linearGradient>
         <linearGradient id="windStroke-${city}-${spotId}" gradientUnits="userSpaceOnUse" x1="0" y1="${topPad + plotH}" x2="0" y2="${topPad}">${strokeStopsHtml}</linearGradient>

@@ -23,5 +23,5 @@
   <g fill="#FFFFFF">
     <path d="M 498 28 H 513 L 544 72 V 28 H 559 V 96 H 545 L 513 51 V 96 H 498 Z"/>
   </g>
-  <text x="177" y="130" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="19.5" font-weight="700" letter-spacing="3.8" fill="#FFFFFF">WIND &amp; TIDE MATCHER</text>
+  <text x="176" y="130" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="19.5" font-weight="700" textLength="383" lengthAdjust="spacing" fill="#FFFFFF">WIND &amp; TIDE MATCHER</text>
 </svg>

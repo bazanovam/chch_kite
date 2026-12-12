@@ -706,15 +706,8 @@ input[type="number"] {
 .wind-svg,
 .tide-svg {
   width: 100%;
+  height: auto;
   display: block;
-}
-
-.wind-svg {
-  height: 92px;
-}
-
-.tide-svg {
-  height: 54px;
 }
 
 .selected-spots-stack {
