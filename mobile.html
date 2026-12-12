@@ -701,6 +701,28 @@
       display: none;
     }
 
+    .footer-links {
+      margin-top: 18px;
+      padding: 6px 0 4px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover,
+    .footer-links a:active {
+      color: #7dd3fc;
+    }
+
     .test-badge {
       font-size: 0.68rem;
       font-weight: 750;
@@ -738,6 +760,14 @@
     </header>
 
     <div id="cityGroups" style="display:flex;flex-direction:column;gap:12px;"></div>
+
+    <footer class="footer-links">
+      <a href="https://www.windguru.cz/6381" target="_blank" rel="noopener noreferrer">Windguru</a>
+      <span aria-hidden="true">-</span>
+      <a href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer">Zephyr</a>
+      <span aria-hidden="true">-</span>
+      <a href="mailto:bazazanovam@gmail.com">Contact</a>
+    </footer>
   </div>
 
   <div id="addSpotModal" class="modal-backdrop" hidden>
@@ -814,7 +844,7 @@
     let SPOTS = [];
     const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
     const STORAGE_RULES_KEY = "chch_kite_rules_v1";
-    const STORAGE_MODEL_KEY = "chch_kite_model_v1";
+    const STORAGE_MODEL_KEY = "chch_kite_model_v2";
     const STORAGE_UNIT_KEY = "chch_kite_unit_v1";
     const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
     const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
