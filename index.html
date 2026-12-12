@@ -1747,9 +1747,7 @@
                     <div class="win-sub">${w.items[0].tideLabel}</div>
                   </div>
                   <div class="win-wind-inline">
-                    <span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(maxGKn)};">${convertWind(maxGKn)}</span></span>
-                    <span>${uLbl} ${dir}</span>
-                    ${windCompassSvg(midDeg, 15)}
+                    <span class="wind-nums"><strong style="color:${wgWindColor(avgKn)}">${convertWind(avgKn)}</strong><span style="color:var(--muted)">-</span><strong style="color:${wgWindColor(maxGKn)}">${convertWind(maxGKn)}</strong><span>${uLbl}</span></span>${windCompassSvg(midDeg, 15)}
                   </div>
                 </div>
               `;
@@ -1848,7 +1846,7 @@
           if (firstCur?.wind_speed_10m != null) {
             const avgKn = firstCur.wind_speed_10m;
             const gustKn = firstCur.wind_gusts_10m ?? avgKn;
-            cityWindHtml = `<span class="city-wind"><span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.08rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span></span> <span>${uLbl} ${degToCard(firstCur.wind_direction_10m)}</span>${windCompassSvg(firstCur.wind_direction_10m, 16)}</span>`;
+            cityWindHtml = `<span class="city-wind"><span class="wind-nums"><strong style="color:${wgWindColor(avgKn)}">${convertWind(avgKn)}</strong><span style="color:var(--muted)">-</span><strong style="color:${wgWindColor(gustKn)}">${convertWind(gustKn)}</strong><span>${uLbl}</span></span>${windCompassSvg(firstCur.wind_direction_10m, 16)}</span>`;
           }
 
           const updMs = city === "Christchurch" && chchLiveUpdatedMs ? chchLiveUpdatedMs : forecastUpdatedMs;

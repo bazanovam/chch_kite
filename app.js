@@ -678,7 +678,7 @@ function buildCityGraphHtml(city, spot, nowMs) {
     const avgKn = cur.wind_speed_10m;
     const gustKn = cur.wind_gusts_10m ?? avgKn;
     const rot = (cur.wind_direction_10m + 180) % 360;
-    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${convertWind(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${convertWind(gustKn)}</span></span> <span>${unitLabel()} ${degToCardinal(cur.wind_direction_10m)}</span>${windCompassSvg(cur.wind_direction_10m, 16)}`;
+    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)}">${convertWind(avgKn)}</strong><span style="color:var(--muted)">-</span><strong style="color:${wgWindColor(gustKn)}">${convertWind(gustKn)}</strong><span>${unitLabel()}</span></span>${windCompassSvg(cur.wind_direction_10m, 16)}`;
   }
 
   return `
@@ -866,10 +866,8 @@ function renderSelectedSpotCards() {
                           </div>
                           <div class="session-meta">
                             <span class="wind-nums">
-                              <strong style="color:${wgWindColor(avgWind)};font-size:1rem;">${convertWind(avgWind)}</strong>
-                              <span class="fc-gust-sm" style="color:${wgWindColor(maxGust)}">${convertWind(maxGust)}</span>
-                            </span>
-                            ${unitLabel()} ${degToCardinal(midDir)}${windCompassSvg(midDir, 15)}
+                              <strong style="color:${wgWindColor(avgWind)}">${convertWind(avgWind)}</strong><span style="color:var(--muted)">-</span><strong style="color:${wgWindColor(maxGust)}">${convertWind(maxGust)}</strong><span>${unitLabel()}</span>
+                            </span>${windCompassSvg(midDir, 15)}
                             · ${first.tide.label}
                           </div>
                         </div>
