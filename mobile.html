@@ -665,6 +665,24 @@
       padding: 4px 0;
     }
 
+    .req-success {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #86efac;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .req-success[hidden] {
+      display: none;
+    }
+
     .test-badge {
       font-size: 0.68rem;
       font-weight: 750;
@@ -726,8 +744,8 @@
           </label>
         </div>
         <label class="m-field">
-          <span>Windguru Link *</span>
-          <input type="url" id="reqWgUrl" required placeholder="https://www.windguru.cz/..." />
+          <span>Windguru Link (optional)</span>
+          <input type="url" id="reqWgUrl" placeholder="https://www.windguru.cz/..." />
         </label>
         <div class="m-row">
           <label class="m-field">
@@ -753,13 +771,14 @@
             <option value="3h_before_high_or_low">3h before High or Low</option>
             <option value="2h_around_high">2h before &amp; after High</option>
             <option value="3h_before_high">3h before High only</option>
+            <option value="Other (specify in notes)">Other (in notes)</option>
           </select>
         </label>
         <label class="m-field">
           <span>Location / Maps Link &amp; Notes</span>
           <textarea id="reqNotes" rows="2" placeholder="Google/Apple Maps link, parking, hazards…"></textarea>
         </label>
-        <div id="reqStatus" class="empty" hidden></div>
+        <div id="reqStatus" class="req-success" hidden></div>
         <div class="modal-actions">
           <button type="submit" class="m-btn primary">Send Request</button>
         </div>
@@ -1854,7 +1873,7 @@
         `Type: ${actionLabel}`,
         `Spot: ${name}`,
         `City: ${city}`,
-        `Windguru: ${wgUrl}`,
+        `Windguru: ${wgUrl || "—"}`,
         `Direction: ${dir}`,
         `Min Wind: ${minWind} kn`,
         `Tide Rule: ${tide}`,
@@ -1877,7 +1896,7 @@
               request_type: actionLabel,
               spot: name,
               city,
-              windguru_url: wgUrl,
+              windguru_url: wgUrl || "—",
               wind_direction: dir,
               min_wind_kn: minWind,
               tide_rule: tide,
@@ -1886,7 +1905,7 @@
           });
           const data = await res.json();
           if (res.ok && data.success) {
-            reqStatus.textContent = "Request sent! Thank you.";
+            reqStatus.innerHTML = `<span aria-hidden="true">✓</span><span>Sent! Thanks — your ${modalMode === "edit" ? "spot correction" : "new spot request"} has been emailed for review.</span>`;
             reqStatus.hidden = false;
             addForm.reset();
             return;
