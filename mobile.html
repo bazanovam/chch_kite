@@ -1739,7 +1739,7 @@
 
     // Add Spot Request Modal
     // Optional: paste a Formspree URL or Web3Forms access key to email directly without GitHub login
-    const FORMSPREE_URL = "";
+    const WEB3FORMS_KEY = "14006d86-824f-44b1-b52e-73eef2439c33";
     const addModal = document.getElementById("addSpotModal");
     const addForm = document.getElementById("addSpotForm");
     const reqStatus = document.getElementById("reqStatus");
@@ -1757,6 +1757,7 @@
 
     addForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const submitBtn = addForm.querySelector('button[type="submit"]');
       const name = document.getElementById("reqName").value.trim();
       const city = document.getElementById("reqCity").value.trim();
       const wgUrl = document.getElementById("reqWgUrl").value.trim();
@@ -1766,29 +1767,52 @@
       const notes = document.getElementById("reqNotes").value.trim();
 
       const body = [
-        `**Spot:** ${name}`,
-        `**City:** ${city}`,
-        `**Windguru:** ${wgUrl}`,
-        `**Direction:** ${dir}`,
-        `**Min Wind:** ${minWind} kn`,
-        `**Tide Rule:** ${tide}`,
-        `**Notes / Maps:** ${notes || "—"}`
+        `Spot: ${name}`,
+        `City: ${city}`,
+        `Windguru: ${wgUrl}`,
+        `Direction: ${dir}`,
+        `Min Wind: ${minWind} kn`,
+        `Tide Rule: ${tide}`,
+        `Notes / Maps: ${notes || "—"}`
       ].join("\n");
 
-      if (FORMSPREE_URL) {
+      if (WEB3FORMS_KEY) {
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Sending...";
+        }
         try {
-          const res = await fetch(FORMSPREE_URL, {
+          const res = await fetch("https://api.web3forms.com/submit", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ name, city, wgUrl, dir, minWind, tide, notes })
+            body: JSON.stringify({
+              access_key: WEB3FORMS_KEY,
+              subject: `Go Kiting! New Spot Request: ${name} (${city})`,
+              from_name: "Go Kiting! App",
+              spot: name,
+              city,
+              windguru_url: wgUrl,
+              wind_direction: dir,
+              min_wind_kn: minWind,
+              tide_rule: tide,
+              notes: notes || "—"
+            })
           });
-          if (res.ok) {
+          const data = await res.json();
+          if (res.ok && data.success) {
             reqStatus.textContent = "Request sent! Thank you.";
             reqStatus.hidden = false;
             addForm.reset();
             return;
           }
-        } catch {}
+        } catch {
+          // Fall back to pre-filled GitHub Issue below
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Send Request";
+          }
+        }
       }
 
       const ghIssueUrl =
