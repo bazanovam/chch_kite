@@ -264,6 +264,29 @@
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+
+    .city-fav-btn {
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border: 1px solid rgba(148, 184, 218, 0.22);
+      background: rgba(8, 18, 30, 0.35);
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .city-fav-btn.active {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.4);
+      background: rgba(251, 191, 36, 0.12);
+    }
       flex-shrink: 0;
     }
 
@@ -889,7 +912,23 @@
     const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
 
     let openSpotId = null;
+    const FAV_COOKIE_NAME = "chch_kite_fav_cities";
+    function loadFavCities() {
+      try {
+        const match = document.cookie.split("; ").find((c) => c.startsWith(`${FAV_COOKIE_NAME}=`));
+        if (!match) return [];
+        const arr = JSON.parse(decodeURIComponent(match.split("=").slice(1).join("=")));
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+    function saveFavCities(arr) {
+      document.cookie = `${FAV_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(arr))}; max-age=31536000; path=/; SameSite=Lax`;
+    }
+    let favCities = loadFavCities();
     const expandedCities = {};
+    for (const c of favCities) expandedCities[c] = true;
     const openWidgets = {}; // e.g. "forecast:Christchurch": true
     let tideEventsByCity = {};
     let isTestData = false;
@@ -1758,11 +1797,12 @@
               : "";
 
           const folded = !expandedCities[city];
+          const isFav = favCities.includes(city);
           const forecastTileHtml = buildForecastTileHtml(city, firstData, citySpots, Date.now());
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
-              <button class="city-row" type="button" data-city="${city}" aria-expanded="${!folded}">
+              <div class="city-row" role="button" tabindex="0" data-city="${city}" aria-expanded="${!folded}">
                 <span class="city-left">
                   <span class="dot ${cityDotClass}"></span>
                   <span class="city-title">${city}</span>
@@ -1770,8 +1810,13 @@
                 <span class="city-right">
                   <span class="city-weather">${weatherHtml}</span>
                   <span class="city-sun">${sunHtml}</span>
+                  <button class="city-fav-btn ${isFav ? "active" : ""}" type="button" data-fav-city="${city}" aria-label="${isFav ? `Unfavorite ${city}` : `Favorite ${city}`}" title="${isFav ? "Remove favorite" : "Favorite (auto-unfold)"}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                  </button>
                 </span>
-              </button>
+              </div>
               <div class="city-body">
                 ${forecastTileHtml}
                 <div class="spot-list">
@@ -1787,6 +1832,21 @@
         btn.addEventListener("click", () => {
           const c = btn.dataset.city;
           expandedCities[c] = !expandedCities[c];
+          render();
+        });
+      });
+
+      container.querySelectorAll(".city-fav-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const c = btn.dataset.favCity;
+          if (favCities.includes(c)) {
+            favCities = favCities.filter((x) => x !== c);
+          } else {
+            favCities = [...favCities, c];
+            expandedCities[c] = true;
+          }
+          saveFavCities(favCities);
           render();
         });
       });
