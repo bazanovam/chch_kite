@@ -305,11 +305,11 @@
 
     .spot-btn {
       width: 100%;
-      min-height: 64px;
+      min-height: 44px;
       border: none;
       background: transparent;
       color: inherit;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -321,8 +321,42 @@
     .spot-left {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       min-width: 0;
+    }
+
+    .spot-inline {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .spot-name {
+      font-size: 0.94rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .spot-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .spot-dir-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      flex-shrink: 0;
+      text-decoration: none;
     }
 
     .dot {
@@ -1209,8 +1243,7 @@
       const r = loadRules(spot.id);
       let status = "loading";
       let dotClass = "";
-      let nowHtml = "…";
-      let subLine = `<div class="spot-sub">Loading…</div>`;
+      let subText = "…";
       const windowsAll = getNext3Windows(spot.id);
 
       if (data?.current && data.current.wind_speed_10m != null && data.current.wind_direction_10m != null) {
@@ -1226,33 +1259,19 @@
           cur.wind_speed_10m >= Math.max(8, r.minWind - 2) &&
           dirOkWithMargin(cur.wind_direction_10m, r.dirMin, r.dirMax, 15);
         status = isOn ? "on" : isAmber ? "amber" : "skip";
-        const rot = (cur.wind_direction_10m + 180) % 360;
         dotClass = status;
-        const avgKn = cur.wind_speed_10m;
-        const gustKn = cur.wind_gusts_10m ?? avgKn;
-        const avgStr = convertWind(avgKn);
-        const gustStr = convertWind(gustKn);
 
-        nowHtml = `
-          <span class="spot-now-top">
-            <span><strong class="avg-val" style="color:${wgWindColor(avgKn)}">${avgStr}</strong> <span class="unit-lbl">${uLbl}</span></span>
-            <span style="display:inline-flex;align-items:center;gap:6px;">${degToCard(cur.wind_direction_10m)}<span class="arrow" style="transform: rotate(${rot}deg)">↑</span></span>
-          </span>
-          <span class="gust-val">G <strong style="color:${wgWindColor(gustKn)}">${gustStr}</strong> ${uLbl}</span>
-        `;
-
-        let subText = "No window in 10d";
+        subText = "no window in 10d";
         if (isOn) {
           const hrsLeft = getHoursLeft(spot.id, curMs, tCheck);
-          subText = `${hrsLeft.toFixed(1)}hrs left`;
+          subText = `${hrsLeft.toFixed(1)} hrs left`;
         } else {
           const nextWin = windowsAll.find((w) => w.startMs > curMs);
           if (nextWin) {
             const hrsUntil = (nextWin.startMs - curMs) / 3600000;
-            subText = `Next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)}hrs`;
+            subText = `next in ${hrsUntil >= 10 ? Math.round(hrsUntil) : hrsUntil.toFixed(1)} hrs`;
           }
         }
-        subLine = `<div class="spot-sub">${subText}</div>`;
       }
 
       const isOpen = openSpotId === spot.id;
@@ -1306,28 +1325,24 @@
 
       const html = `
         <div class="spot-item ${isOpen ? "open" : ""}">
-          <button class="spot-btn" type="button" data-spot="${spot.id}">
+          <div class="spot-btn" role="button" tabindex="0" data-spot="${spot.id}">
             <span class="spot-left">
               <span class="dot ${dotClass}"></span>
-              <span>
+              <span class="spot-inline">
                 <span class="spot-name">${spot.name}</span>
-                ${subLine}
+                <span class="spot-sub">${subText}</span>
               </span>
             </span>
-            <span class="spot-now">${nowHtml}</span>
-          </button>
+            <a class="spot-dir-icon" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="Get directions to ${spot.name}" title="Get directions">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
+                <circle cx="12" cy="11" r="2.2"/>
+              </svg>
+            </a>
+          </div>
           <div class="windows-panel" ${isOpen ? "" : "hidden"}>
             <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
-            <div class="panel-top-row">
-              <div class="windows-title">Next 3 Windows</div>
-              <a class="dir-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/>
-                  <circle cx="12" cy="11" r="2.2"/>
-                </svg>
-                Get directions
-              </a>
-            </div>
+            <div class="windows-title" style="margin-bottom:2px;">Next 3 Windows</div>
             ${windowsHtml}
           </div>
         </div>
