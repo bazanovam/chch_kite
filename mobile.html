@@ -575,11 +575,35 @@
       margin-top: 2px;
     }
 
+    .windows-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+
     .windows-title {
       font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
+    }
+
+    .edit-spot-btn {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      background: rgba(56, 189, 248, 0.08);
+      color: #7dd3fc;
+      border-radius: 7px;
+      padding: 2px 9px;
+      font-size: 0.74rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .edit-spot-btn:active {
+      background: rgba(56, 189, 248, 0.2);
     }
 
     .dir-btn {
@@ -1518,7 +1542,10 @@
           </div>
           <div class="windows-panel" ${isOpen ? "" : "hidden"}>
             <div class="cond-box"><strong>ON when:</strong> ${onCondText}</div>
-            <div class="windows-title" style="margin-bottom:2px;">Next 3 Windows</div>
+            <div class="windows-head">
+              <div class="windows-title">Next 3 Windows</div>
+              <button class="edit-spot-btn" type="button" data-edit-spot="${spot.id}">Edit</button>
+            </div>
             ${windowsHtml}
           </div>
         </div>
@@ -1607,6 +1634,13 @@
           const id = btn.dataset.spot;
           openSpotId = openSpotId === id ? null : id;
           render();
+        });
+      });
+
+      container.querySelectorAll(".edit-spot-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openEditSpotModal(btn.dataset.editSpot);
         });
       });
     }
@@ -1741,13 +1775,62 @@
     // Optional: paste a Formspree URL or Web3Forms access key to email directly without GitHub login
     const WEB3FORMS_KEY = "14006d86-824f-44b1-b52e-73eef2439c33";
     const addModal = document.getElementById("addSpotModal");
+    const addModalTitle = document.getElementById("addSpotTitle");
     const addForm = document.getElementById("addSpotForm");
     const reqStatus = document.getElementById("reqStatus");
+    let modalMode = "add";
 
-    document.getElementById("addSpotBtn").addEventListener("click", () => {
+    const DIR_PRESET_MAP = {
+      eastish: "Eastish (60°-120°)",
+      northish: "Northish (315°-45°)",
+      nw: "NWish (285°-345°)",
+      westish: "Westish (240°-300°)",
+      swish: "SWish (195°-260°)"
+    };
+
+    function openAddSpotModal() {
+      modalMode = "add";
+      addModalTitle.textContent = "Request New Spot";
+      addForm.reset();
       reqStatus.hidden = true;
       addModal.hidden = false;
-    });
+    }
+
+    function openEditSpotModal(spotId) {
+      const spot = SPOTS.find((s) => s.id === spotId);
+      if (!spot) return;
+      const rule = getSpotRule(spot);
+      modalMode = "edit";
+      addModalTitle.textContent = "Correct Spot";
+      reqStatus.hidden = true;
+
+      document.getElementById("reqName").value = spot.name || "";
+      document.getElementById("reqCity").value = spot.city || "Christchurch";
+      const wgLink =
+        spot.links?.find((l) => l.url && l.url.includes("windguru"))?.url ||
+        (spot.wgSpotId
+          ? `https://www.windguru.cz/${spot.wgSpotId}`
+          : spot.wgUsePoint
+            ? "https://www.windguru.cz/?gn=6220667"
+            : "https://www.windguru.cz/6381");
+      document.getElementById("reqWgUrl").value = wgLink;
+
+      const dirVal = DIR_PRESET_MAP[rule.dirPreset] || "Other (specify in notes)";
+      document.getElementById("reqDir").value = dirVal;
+      document.getElementById("reqMinWind").value = rule.minWind ?? 12;
+      document.getElementById("reqTide").value = rule.tideRule || "any";
+
+      const notesParts = [];
+      if (dirVal === "Other (specify in notes)" && rule.dirMin != null && rule.dirMax != null) {
+        notesParts.push(`Direction: ${rule.dirMin}°–${rule.dirMax}°`);
+      }
+      if (spot.notes) notesParts.push(spot.notes);
+      document.getElementById("reqNotes").value = notesParts.join("\n");
+
+      addModal.hidden = false;
+    }
+
+    document.getElementById("addSpotBtn").addEventListener("click", openAddSpotModal);
     document.getElementById("closeModalBtn").addEventListener("click", () => {
       addModal.hidden = true;
     });
@@ -1765,8 +1848,10 @@
       const minWind = document.getElementById("reqMinWind").value;
       const tide = document.getElementById("reqTide").value;
       const notes = document.getElementById("reqNotes").value.trim();
+      const actionLabel = modalMode === "edit" ? "Spot Correction" : "New Spot Request";
 
       const body = [
+        `Type: ${actionLabel}`,
         `Spot: ${name}`,
         `City: ${city}`,
         `Windguru: ${wgUrl}`,
@@ -1787,8 +1872,9 @@
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({
               access_key: WEB3FORMS_KEY,
-              subject: `Go Kiting! New Spot Request: ${name} (${city})`,
+              subject: `Go Kiting! ${actionLabel}: ${name} (${city})`,
               from_name: "Go Kiting! App",
+              request_type: actionLabel,
               spot: name,
               city,
               windguru_url: wgUrl,
@@ -1817,7 +1903,7 @@
 
       const ghIssueUrl =
         `https://github.com/bazanovam/chch_kite/issues/new` +
-        `?title=${encodeURIComponent(`New Spot Request: ${name} (${city})`)}` +
+        `?title=${encodeURIComponent(`${actionLabel}: ${name} (${city})`)}` +
         `&body=${encodeURIComponent(body)}`;
       window.open(ghIssueUrl, "_blank", "noopener,noreferrer");
       addModal.hidden = true;
