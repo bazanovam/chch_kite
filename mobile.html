@@ -1266,22 +1266,22 @@
       const nowY = midY - valAt(nowMs) * amp;
       const nowTide = tideCheck(nowMs, "any", city);
 
-      let tideState = nowTide.incoming ? "Med tide" : "Med tide";
+      let tideState = "Med";
       for (let i = 0; i < events.length - 1; i++) {
         const a = events[i];
         const b = events[i + 1];
         if (nowMs >= a.ms && nowMs <= b.ms) {
           const u = (nowMs - a.ms) / (b.ms - a.ms);
           if (a.type === "L" && b.type === "H") {
-            if (u < 0.2) tideState = "Low tide";
-            else if (u < 0.55) tideState = "Med tide";
+            if (u < 0.2) tideState = "Low";
+            else if (u < 0.55) tideState = "Med";
             else if (u < 0.85) tideState = "Pre-high";
-            else tideState = "High tide";
+            else tideState = "High";
           } else {
-            if (u < 0.2) tideState = "High tide";
-            else if (u < 0.55) tideState = "Med tide";
+            if (u < 0.2) tideState = "High";
+            else if (u < 0.55) tideState = "Med";
             else if (u < 0.85) tideState = "Pre-low";
-            else tideState = "Low tide";
+            else tideState = "Low";
           }
           break;
         }
@@ -1292,7 +1292,7 @@
         .map((ev) => `<span style="color:${ev.type === "H" ? "#86efac" : "#fca5a5"}">${ev.type === "H" ? "H:" : "L:"} ${fmtHHMM(ev.ms)}</span>`)
         .join(" ");
       const dirColor = nowTide.incoming ? "#38bdf8" : "#f59e0b";
-      const tideLine = `<span style="color:${dirColor}">${tideState} ${nowTide.incoming ? "↑" : "↓"}</span> ${nextSummary || "—"}`;
+      const tideLine = `<span style="color:var(--muted)">Tide:</span> <span style="color:${dirColor}">${tideState} ${nowTide.incoming ? "↑" : "↓"}</span> ${nextSummary || "—"}`;
 
       const labelsHtml = events
         .filter((ev) => ev.ms >= startMs + 20 * 60 * 1000 && ev.ms <= endMs - 20 * 60 * 1000)
