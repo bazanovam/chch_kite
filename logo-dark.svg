@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" width="640" height="160">
+  <g transform="translate(16, 14)">
+    <path d="M 32 54 C 34 18, 72 4, 102 18 C 122 28, 128 52, 118 70 L 96 58 C 102 45, 98 30, 84 24 C 66 17, 46 28, 44 54 Z" fill="#FFFFFF"/>
+    <path d="M 62 17 C 66 28, 67 42, 65 54" stroke="#0F172A" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M 88 21 C 86 33, 83 45, 79 56" stroke="#0F172A" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <line x1="36" y1="53" x2="22" y2="108" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+    <line x1="45" y1="54" x2="29" y2="106" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="100" y1="59" x2="54" y2="105" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="115" y1="69" x2="64" y2="107" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M 6 116 C 28 100, 56 102, 78 112 C 94 119, 112 118, 126 110 C 112 126, 86 130, 62 120 C 42 112, 22 113, 6 116 Z" fill="#FFFFFF"/>
+    <path d="M 76 112 C 84 102, 96 100, 102 106 C 95 106, 90 110, 92 116 Z" fill="#FFFFFF"/>
+  </g>
+  <g fill="#FFFFFF">
+    <path d="M 176 28 H 191 V 58 L 218 28 H 236 L 207 59 L 238 96 H 219 L 196 68 L 191 73 V 96 H 176 Z"/>
+    <rect x="248" y="28" width="15" height="68"/>
+    <path d="M 275 28 H 329 V 41 H 310 V 96 H 294 V 41 H 275 Z"/>
+    <path d="M 341 28 H 391 V 41 H 356 V 55 H 386 V 67 H 356 V 83 H 392 V 96 H 341 Z"/>
+  </g>
+  <g transform="translate(454, 62)">
+    <path d="M -14 -24 A 29 29 0 1 0 14 -24" fill="none" stroke="#22C55E" stroke-width="11.5" stroke-linecap="round"/>
+    <line x1="0" y1="-34" x2="0" y2="-8" stroke="#22C55E" stroke-width="11.5" stroke-linecap="round"/>
+  </g>
+  <g fill="#FFFFFF">
+    <path d="M 498 28 H 513 L 544 72 V 28 H 559 V 96 H 545 L 513 51 V 96 H 498 Z"/>
+  </g>
+  <text x="177" y="130" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="19.5" font-weight="700" letter-spacing="3.8" fill="#FFFFFF">WIND &amp; TIDE MATCHER</text>
+</svg>
