@@ -762,7 +762,7 @@
           </label>
         </div>
         <label class="m-field">
-          <span>Windguru Link (optional)</span>
+          <span>Windguru Link</span>
           <input type="url" id="reqWgUrl" placeholder="https://www.windguru.cz/..." />
         </label>
         <div class="m-row">
@@ -796,6 +796,16 @@
           <span>Location / Maps Link &amp; Notes</span>
           <textarea id="reqNotes" rows="2" placeholder="Google/Apple Maps link, parking, hazards…"></textarea>
         </label>
+        <div class="m-row">
+          <label class="m-field">
+            <span>Your Name</span>
+            <input type="text" id="reqSenderName" placeholder="e.g. Alex" />
+          </label>
+          <label class="m-field">
+            <span>Email</span>
+            <input type="email" id="reqSenderEmail" placeholder="you@example.com" />
+          </label>
+        </div>
         <div id="reqStatus" class="req-success" hidden></div>
         <div class="modal-actions">
           <button type="submit" class="m-btn primary">Send Request</button>
@@ -1861,6 +1871,8 @@
       }
       if (spot.notes) notesParts.push(spot.notes);
       document.getElementById("reqNotes").value = notesParts.join("\n");
+      document.getElementById("reqSenderName").value = "";
+      document.getElementById("reqSenderEmail").value = "";
 
       addModal.hidden = false;
     }
@@ -1883,6 +1895,8 @@
       const minWind = document.getElementById("reqMinWind").value;
       const tide = document.getElementById("reqTide").value;
       const notes = document.getElementById("reqNotes").value.trim();
+      const senderName = document.getElementById("reqSenderName").value.trim();
+      const senderEmail = document.getElementById("reqSenderEmail").value.trim();
       const actionLabel = modalMode === "edit" ? "Spot Correction" : "New Spot Request";
 
       const body = [
@@ -1893,7 +1907,8 @@
         `Direction: ${dir}`,
         `Min Wind: ${minWind} kn`,
         `Tide Rule: ${tide}`,
-        `Notes / Maps: ${notes || "—"}`
+        `Notes / Maps: ${notes || "—"}`,
+        `From: ${senderName || "—"} (${senderEmail || "—"})`
       ].join("\n");
 
       if (WEB3FORMS_KEY) {
@@ -1902,22 +1917,26 @@
           submitBtn.textContent = "Sending...";
         }
         try {
+          const payload = {
+            access_key: WEB3FORMS_KEY,
+            subject: `Go Kiting! ${actionLabel}: ${name} (${city})`,
+            from_name: senderName || "Go Kiting! App",
+            request_type: actionLabel,
+            spot: name,
+            city,
+            windguru_url: wgUrl || "—",
+            wind_direction: dir,
+            min_wind_kn: minWind,
+            tide_rule: tide,
+            notes: notes || "—",
+            sender_name: senderName || "—",
+            sender_email: senderEmail || "—"
+          };
+          if (senderEmail) payload.replyto = senderEmail;
           const res = await fetch("https://api.web3forms.com/submit", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({
-              access_key: WEB3FORMS_KEY,
-              subject: `Go Kiting! ${actionLabel}: ${name} (${city})`,
-              from_name: "Go Kiting! App",
-              request_type: actionLabel,
-              spot: name,
-              city,
-              windguru_url: wgUrl || "—",
-              wind_direction: dir,
-              min_wind_kn: minWind,
-              tide_rule: tide,
-              notes: notes || "—"
-            })
+            body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (res.ok && data.success) {
