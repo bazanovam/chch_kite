@@ -46,7 +46,6 @@ const els = {
   refreshBtn: document.getElementById("refreshBtn"),
   allSpotsCheckbox: document.getElementById("allSpotsCheckbox"),
   spotCheckboxes: document.getElementById("spotCheckboxes"),
-  cityGraphsGrid: document.getElementById("cityGraphsGrid"),
   selectedSpotsGrid: document.getElementById("selectedSpotsGrid"),
   includeBorderlineToggle: document.getElementById("includeBorderlineToggle"),
   sessionsSummary: document.getElementById("sessionsSummary"),
@@ -465,10 +464,10 @@ function buildTideSvg(city, nowMs) {
   if (!hasTides) return null;
 
   const events = getCityTides(city);
-  const startMs = nowMs - 2 * 3600 * 1000;
-  const endMs = nowMs + 27 * 3600 * 1000;
+  const startMs = nowMs - 3 * 3600 * 1000;
+  const endMs = nowMs + 72 * 3600 * 1000;
   const spanMs = endMs - startMs;
-  const W = 360;
+  const W = 1080;
   const H = 56;
   const midY = 28;
   const amp = 13;
@@ -489,8 +488,8 @@ function buildTideSvg(city, nowMs) {
   }
 
   const pts = [];
-  for (let i = 0; i <= 120; i++) {
-    const ms = startMs + (spanMs * i) / 120;
+  for (let i = 0; i <= 300; i++) {
+    const ms = startMs + (spanMs * i) / 300;
     pts.push({ x: xFor(ms), y: midY - valAt(ms) * amp });
   }
 
@@ -567,8 +566,8 @@ function buildTideSvg(city, nowMs) {
 
 function buildWindSvg(city, data, spotId, nowMs) {
   if (!data?.hourly?.time) return "";
-  const startMs = nowMs - 2 * 3600 * 1000;
-  const endMs = nowMs + 27 * 3600 * 1000;
+  const startMs = nowMs - 3 * 3600 * 1000;
+  const endMs = nowMs + 72 * 3600 * 1000;
   const spanMs = endMs - startMs;
   const pts = [];
 
@@ -579,15 +578,15 @@ function buildWindSvg(city, data, spotId, nowMs) {
       const sp = data.hourly.wind_speed_10m[i];
       const gu = data.hourly.wind_gusts_10m[i] ?? sp;
       const dr = data.hourly.wind_direction_10m[i] ?? 0;
-      if (sp != null) pts.push({ ms, hr: Number(t.slice(11, 13)), sp, gu, dr });
+      if (sp != null) pts.push({ ms, t, hr: Number(t.slice(11, 13)), sp, gu, dr });
     }
   }
   if (pts.length < 2) return "";
 
-  const W = 360;
-  const H = 96;
+  const W = 1080;
+  const H = 100;
   const topPad = 15;
-  const botPad = 28;
+  const botPad = 30;
   const plotH = H - topPad - botPad;
   const maxY = Math.max(25, ...pts.map((p) => p.gu)) * 1.1;
   const xFor = (ms) => ((ms - startMs) / spanMs) * W;
@@ -615,14 +614,19 @@ function buildWindSvg(city, data, spotId, nowMs) {
     .filter((_, idx) => idx % 3 === 0)
     .map((p) => {
       const x = xFor(p.ms);
-      if (x < 10 || x > W - 10) return "";
+      if (x < 14 || x > W - 14) return "";
       const rot = (p.dr + 180) % 360;
+      const isMidnight = p.hr < 3;
+      const lbl = isMidnight
+        ? new Date(`${p.t.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NZ", { weekday: "short" })
+        : `${String(p.hr).padStart(2, "0")}h`;
+      const lblColor = isMidnight ? "#7dd3fc" : "#8ea7bf";
       return `
-        <text x="${x.toFixed(1)}" y="${yFor(p.sp) - 5}" text-anchor="middle" fill="${wgWindColor(p.sp)}" font-size="10" font-weight="750" font-family="-apple-system, sans-serif">${Math.round(p.sp)}</text>
-        <g transform="translate(${x.toFixed(1)}, ${H - 17}) rotate(${rot})">
+        <text x="${x.toFixed(1)}" y="${yFor(p.sp) - 5}" text-anchor="middle" fill="${wgWindColor(p.sp)}" font-size="10.5" font-weight="750" font-family="-apple-system, sans-serif">${Math.round(p.sp)}</text>
+        <g transform="translate(${x.toFixed(1)}, ${H - 18}) rotate(${rot})">
           <path d="M0 5V-5M-3 -2L0 -5L3 -2" fill="none" stroke="#93acc4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </g>
-        <text x="${x.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#8ea7bf" font-size="9.5" font-weight="600" font-family="-apple-system, sans-serif">${String(p.hr).padStart(2, "0")}h</text>
+        <text x="${x.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="${lblColor}" font-size="10" font-weight="650" font-family="-apple-system, sans-serif">${lbl}</text>
       `;
     })
     .join("");
@@ -643,64 +647,41 @@ function buildWindSvg(city, data, spotId, nowMs) {
   `;
 }
 
-function renderCityGraphs() {
-  const cities = [];
-  const byCity = {};
-  for (const spotId of state.selectedSpotIds) {
-    const spot = getSpot(spotId);
-    const city = spot.city || "Christchurch";
-    if (!byCity[city]) {
-      byCity[city] = [];
-      cities.push(city);
-    }
-    byCity[city].push(spot);
+function buildCityGraphHtml(city, spot, nowMs) {
+  const data = state.forecasts[`${spot.id}:${state.model}`];
+  const cur = data?.current;
+  const tempText = cur?.temperature_2m != null ? `${cur.temperature_2m.toFixed(1)}°C` : "—";
+  const sr = data?.daily?.sunrise?.[0]?.slice(11, 16) || "";
+  const ss = data?.daily?.sunset?.[0]?.slice(11, 16) || "";
+  const sunText = sr && ss ? `${sr}–${ss}` : "";
+  const tideObj = buildTideSvg(city, nowMs);
+  const windSvg = buildWindSvg(city, data, spot.id, nowMs);
+
+  let windLine = "—";
+  if (cur?.wind_speed_10m != null) {
+    const avgKn = cur.wind_speed_10m;
+    const gustKn = cur.wind_gusts_10m ?? avgKn;
+    const rot = (cur.wind_direction_10m + 180) % 360;
+    windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${Math.round(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${Math.round(gustKn)}</span></span> <span>kn ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
   }
 
-  if (cities.length === 0) {
-    els.cityGraphsGrid.innerHTML = "";
-    return;
-  }
-
-  const nowMs = Date.now();
-  els.cityGraphsGrid.innerHTML = cities
-    .map((city) => {
-      const spot = byCity[city][0];
-      const data = state.forecasts[`${spot.id}:${state.model}`];
-      const cur = data?.current;
-      const tempText = cur?.temperature_2m != null ? `${cur.temperature_2m.toFixed(1)}°C` : "—";
-      const sr = data?.daily?.sunrise?.[0]?.slice(11, 16) || "";
-      const ss = data?.daily?.sunset?.[0]?.slice(11, 16) || "";
-      const sunText = sr && ss ? `${sr}–${ss}` : "";
-      const tideObj = buildTideSvg(city, nowMs);
-      const windSvg = buildWindSvg(city, data, spot.id, nowMs);
-
-      let windLine = "—";
-      if (cur?.wind_speed_10m != null) {
-        const avgKn = cur.wind_speed_10m;
-        const gustKn = cur.wind_gusts_10m ?? avgKn;
-        const rot = (cur.wind_direction_10m + 180) % 360;
-        windLine = `<span class="wind-nums"><strong style="color:${wgWindColor(avgKn)};font-size:1.12rem;line-height:1;">${Math.round(avgKn)}</strong><span class="fc-gust-sm" style="color:${wgWindColor(gustKn)};">${Math.round(gustKn)}</span></span> <span>kn ${degToCardinal(cur.wind_direction_10m)}</span> <span class="arrow" style="transform: rotate(${rot}deg)">↑</span>`;
-      }
-
-      return `
-        <article class="card city-graph-card">
-          <div class="city-graph-head">
-            <div class="city-graph-title">
-              <span>${city}</span>
-              <span class="muted small">${tempText}</span>
-            </div>
-            <span class="muted small">${sunText}</span>
-          </div>
-          <div class="city-graph-meta">
-            <span>${tideObj ? tideObj.tideLine : `<span class="muted">Freshwater lake</span>`}</span>
-            <span>${windLine}</span>
-          </div>
-          ${windSvg}
-          ${tideObj?.svgHtml || ""}
-        </article>
-      `;
-    })
-    .join("");
+  return `
+    <article class="card city-graph-card">
+      <div class="city-graph-head">
+        <div class="city-graph-title">
+          <span>${city}</span>
+          <span class="muted small">${tempText}</span>
+        </div>
+        <span class="muted small">${sunText}</span>
+      </div>
+      <div class="city-graph-meta">
+        <span>${tideObj ? tideObj.tideLine : `<span class="muted">Freshwater lake</span>`}</span>
+        <span>${windLine}</span>
+      </div>
+      ${windSvg}
+      ${tideObj?.svgHtml || ""}
+    </article>
+  `;
 }
 
 // --- Rendering ---
@@ -902,9 +883,11 @@ function renderSelectedSpotCards() {
         })
         .join("");
 
+      const cityGraphHtml = buildCityGraphHtml(city, byCity[city][0], Date.now());
       return `
         <div>
           <h3 class="city-spots-heading">${city}</h3>
+          ${cityGraphHtml}
           <div class="selected-spots-grid">${cardsHtml}</div>
         </div>
       `;
@@ -1065,7 +1048,6 @@ function renderHourlySection() {
 }
 
 function renderAll() {
-  renderCityGraphs();
   renderSelectedSpotCards();
   renderSessions();
   renderHourlySection();
