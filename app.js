@@ -2,7 +2,7 @@ let SPOTS = [];
 
 const STORAGE_TIDES_KEY = "chch_kite_linz_tides_v1";
 const STORAGE_RULES_KEY = "chch_kite_rules_v1";
-const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v1";
+const STORAGE_SELECTED_KEY = "chch_kite_selected_spots_v2";
 const STORAGE_MODEL_KEY = "chch_kite_model_v2";
 const STORAGE_WG_KEY = "chch_kite_wg_api_key_v1";
 const DEFAULT_WG_KEY = "wg_test_R0j3Q1nmemFn5qVqKAZjZO5bdwDSVzJw";
@@ -734,6 +734,37 @@ function renderSpotCheckboxes() {
   });
 }
 
+function getSpotNextWindows(spotId, limit = 4) {
+  const evaluated = evaluateSpotHourly(spotId);
+  const windows = [];
+  let current = null;
+
+  for (const row of evaluated) {
+    if (row.isGood || row.isBorderline) {
+      const sameDay = current && current.items[0].t.slice(0, 10) === row.t.slice(0, 10);
+      const contiguous = current && row.hr === current.endHr + 1;
+      if (sameDay && contiguous) {
+        current.items.push(row);
+        current.endHr = row.hr;
+        if (row.isGood) current.hasFullOn = true;
+      } else {
+        if (current) windows.push(current);
+        current = {
+          startHr: row.hr,
+          endHr: row.hr,
+          hasFullOn: row.isGood,
+          items: [row]
+        };
+      }
+    } else if (current) {
+      windows.push(current);
+      current = null;
+    }
+  }
+  if (current) windows.push(current);
+  return windows.slice(0, limit);
+}
+
 function renderSelectedSpotCards() {
   if (state.selectedSpotIds.length === 0) {
     els.selectedSpotsGrid.innerHTML = `
@@ -813,6 +844,44 @@ function renderSelectedSpotCards() {
               ? "3h pre-High"
               : "3h pre-High/Low";
 
+          const next4 = getSpotNextWindows(spot.id, 4);
+          const next4Html =
+            next4.length === 0
+              ? `<p class="muted small" style="margin:4px 0 0;">No matching windows in the next 10 days.</p>`
+              : `
+                <div class="spot-win-title">Next 4 Windows</div>
+                <div class="spot-windows-grid">
+                  ${next4
+                    .map((w) => {
+                      const first = w.items[0];
+                      const { dayName } = formatDayHour(first.t);
+                      const startStr = `${String(w.startHr).padStart(2, "0")}:00`;
+                      const endStr = `${String(w.endHr + 1).padStart(2, "0")}:00`;
+                      const avgWind = w.items.reduce((acc, x) => acc + x.sp, 0) / w.items.length;
+                      const maxGust = Math.max(...w.items.map((x) => x.gu));
+                      const midDir = w.items[Math.floor(w.items.length / 2)].dr;
+                      const wRot = (midDir + 180) % 360;
+                      return `
+                        <div class="session-card ${w.hasFullOn ? "good" : "borderline"}">
+                          <div class="session-top">
+                            <span class="session-day">${dayName} · ${startStr}–${endStr}</span>
+                            <span class="pill ${w.hasFullOn ? "good" : "warn"}">${w.hasFullOn ? "GO" : "Close"}</span>
+                          </div>
+                          <div class="session-meta">
+                            <span class="wind-nums">
+                              <strong style="color:${wgWindColor(avgWind)};font-size:1rem;">${Math.round(avgWind)}</strong>
+                              <span class="fc-gust-sm" style="color:${wgWindColor(maxGust)}">${Math.round(maxGust)}</span>
+                            </span>
+                            kn ${degToCardinal(midDir)} <span class="arrow" style="transform:rotate(${wRot}deg)">↑</span>
+                            · ${first.tide.label}
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              `;
+
           return `
             <article class="card spot-overview-card">
               <div class="card-header" style="margin-bottom:0">
@@ -823,6 +892,7 @@ function renderSelectedSpotCards() {
               <div class="spot-overview-rules">
                 Rule: ${rules.minWind}+ kn · ${rules.dirMin}°–${rules.dirMax}° · Sunrise–Sunset · ${tideLabel}
               </div>
+              ${next4Html}
             </article>
           `;
         })
