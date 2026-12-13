@@ -30,14 +30,14 @@ jobs:
           ZEPHYR_API_KEY: ${{ secrets.ZEPHYR_API_KEY }}
         run: node scripts/fetch-zephyr-live.mjs
 
-      - name: Fetch Christchurch live weather (mpyc.nz)
-        run: node scripts/fetch-chch-live.mjs
+      # - name: Fetch Christchurch live weather (mpyc.nz)
+      #   run: node scripts/fetch-chch-live.mjs
 
       - name: Commit and push forecasts and live wind
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add forecasts.json chch_live.json live_wind.json 2>/dev/null || true
+          git add forecasts.json live_wind.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes"
           else

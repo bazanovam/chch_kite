@@ -63,6 +63,7 @@ async function main() {
     const entry = {
       station: p.name || "Zephyr",
       stationId: p.id,
+      link: p.link || "https://www.zephyrapp.nz/",
       distanceKm: Math.round(bestDist * 10) / 10,
       epoch: p.lastUpdateUnix,
       tempC: p.currentTemperature != null ? Math.round(p.currentTemperature * 10) / 10 : null,

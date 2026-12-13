@@ -243,6 +243,15 @@
       white-space: nowrap;
     }
 
+    .city-live-link {
+      color: #7dd3fc;
+      text-decoration: none;
+    }
+
+    .city-live-link:hover {
+      text-decoration: underline;
+    }
+
     .city-wind {
       display: inline-flex;
       align-items: baseline;
@@ -975,6 +984,7 @@
     let tideEventsByCity = {};
     let forecastUpdatedMs = null;
     let liveUpdatedMsByCity = {};
+    let liveSourceByCity = {};
     let isTestData = false;
     const VALID_MODELS = new Set(["wg:mix", "wg:gfs", "wg:ifs", "wg:icon"]);
     const savedModel = localStorage.getItem(STORAGE_MODEL_KEY);
@@ -1851,7 +1861,11 @@
 
           const updMs = liveUpdatedMsByCity[city] || forecastUpdatedMs;
           const updLabel = liveUpdatedMsByCity[city] ? "Live" : "Updated";
-          const updatedHtml = updMs ? `<span class="city-updated">${updLabel} ${fmtHHMM(updMs)}</span>` : "";
+          const src = liveSourceByCity[city];
+          const srcHtml = src
+            ? ` · <a class="city-live-link" href="${src.link}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${src.station} ↗</a>`
+            : "";
+          const updatedHtml = updMs ? `<span class="city-updated">${updLabel} ${fmtHHMM(updMs)}${srcHtml}</span>` : "";
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
@@ -2096,6 +2110,12 @@
                 if (entry.dirDeg != null) cur.wind_direction_10m = entry.dirDeg;
                 const city = spot.city || "Christchurch";
                 liveUpdatedMsByCity[city] = entry.epoch ? entry.epoch * 1000 : Date.parse(zData.updatedAt);
+                if (!liveSourceByCity[city]) {
+                  liveSourceByCity[city] = {
+                    station: entry.station || "Zephyr",
+                    link: entry.link || "https://www.zephyrapp.nz/"
+                  };
+                }
                 appliedZephyr = true;
               }
             }
