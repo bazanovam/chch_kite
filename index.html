@@ -1863,9 +1863,9 @@
           const updLabel = liveUpdatedMsByCity[city] ? "Live" : "Updated";
           const src = liveSourceByCity[city];
           const srcHtml = src
-            ? ` · <a class="city-live-link" href="${src.link}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${src.station} ↗</a>`
+            ? ` <a class="city-live-link" href="https://www.zephyrapp.nz/" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${src.station} on Zephyr" aria-label="Open ${src.station} on Zephyr" style="display:inline-flex;align-items:center;vertical-align:middle;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>`
             : "";
-          const updatedHtml = updMs ? `<span class="city-updated">${updLabel} ${fmtHHMM(updMs)}${srcHtml}</span>` : "";
+          const updatedHtml = updMs ? `<span class="city-updated" style="display:inline-flex;align-items:center;gap:4px;">${updLabel} ${fmtHHMM(updMs)}${srcHtml}</span>` : "";
 
           return `
             <section class="city-group ${folded ? "folded" : ""}">
