@@ -321,11 +321,13 @@ async function fetchForecasts(forceRefresh = false) {
   }
 
   try {
+    const isFirebaseHost = /(?:web\.app|firebaseapp\.com)$/i.test(window.location.hostname);
     const wgModel = state.model.slice(3);
     let cachedStatic = null;
     if (!localStorage.getItem(STORAGE_WG_KEY)) {
+      const fcUrl = isFirebaseHost ? "/api/forecasts" : `forecasts.json?t=${Date.now()}`;
       try {
-        const cRes = await fetch(`forecasts.json?t=${Date.now()}`);
+        const cRes = await fetch(fcUrl);
         if (cRes.ok) cachedStatic = await cRes.json();
       } catch {}
     }
@@ -396,8 +398,9 @@ async function fetchForecasts(forceRefresh = false) {
 
     // Apply live wind from Zephyr (all cities) or Scott Park (mpyc.nz) fallback
     let appliedZephyr = false;
+    const liveUrl = isFirebaseHost ? "/api/live" : `live_wind.json?t=${Date.now()}`;
     try {
-      const zRes = await fetch(`live_wind.json?t=${Date.now()}`);
+      const zRes = await fetch(liveUrl);
       if (zRes.ok) {
         const zData = await zRes.json();
         const ageMs = zData.updatedAt ? Date.now() - Date.parse(zData.updatedAt) : Infinity;
