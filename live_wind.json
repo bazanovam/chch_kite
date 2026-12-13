@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T08:55:51.685Z",
+  "updatedAt": "2026-12-13T08:59:43.806Z",
   "source": "Zephyr",
   "spots": {
     "estuary": {
@@ -33,12 +33,12 @@
       "stationId": "6631d5ddcf26372d5b804096",
       "link": "https://holfuy.com/en/weather/327",
       "distanceKm": 1.8,
-      "epoch": 1797152042,
-      "tempC": 12,
-      "windKn": 8.1,
+      "epoch": 1797152282,
+      "tempC": 13,
+      "windKn": 8.6,
       "gustKn": 10.8,
-      "dirDeg": 88,
-      "rawAvgKmh": 15,
+      "dirDeg": 93,
+      "rawAvgKmh": 16,
       "rawGustKmh": 20
     },
     "southshore": {
@@ -85,13 +85,13 @@
       "stationId": "6631d5ddcf26372d5b804114",
       "link": "https://ahgpc.weatherstn.com/",
       "distanceKm": 0.7,
-      "epoch": 1797152040,
+      "epoch": 1797152280,
       "tempC": 4,
-      "windKn": 8.6,
-      "gustKn": 11.9,
-      "dirDeg": 185,
-      "rawAvgKmh": 16,
-      "rawGustKmh": 22
+      "windKn": 7.6,
+      "gustKn": 10.8,
+      "dirDeg": 191,
+      "rawAvgKmh": 14,
+      "rawGustKmh": 20
     }
   },
   "cities": {
@@ -126,13 +126,13 @@
       "stationId": "6631d5ddcf26372d5b804114",
       "link": "https://ahgpc.weatherstn.com/",
       "distanceKm": 0.7,
-      "epoch": 1797152040,
+      "epoch": 1797152280,
       "tempC": 4,
-      "windKn": 8.6,
-      "gustKn": 11.9,
-      "dirDeg": 185,
-      "rawAvgKmh": 16,
-      "rawGustKmh": 22
+      "windKn": 7.6,
+      "gustKn": 10.8,
+      "dirDeg": 191,
+      "rawAvgKmh": 14,
+      "rawGustKmh": 20
     }
   }
 }
