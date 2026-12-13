@@ -25,17 +25,22 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Fetch Zephyr live wind
+        env:
+          ZEPHYR_API_KEY: ${{ secrets.ZEPHYR_API_KEY }}
+        run: node scripts/fetch-zephyr-live.mjs
+
       - name: Fetch Christchurch live weather (mpyc.nz)
         run: node scripts/fetch-chch-live.mjs
 
-      - name: Commit and push chch_live.json
+      - name: Commit and push live wind data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add chch_live.json
+          git add chch_live.json live_wind.json 2>/dev/null || true
           if git diff --staged --quiet; then
-            echo "No changes to chch_live.json"
+            echo "No changes to live weather"
           else
-            git commit -m "Update chch_live.json"
+            git commit -m "Update live wind data"
             git push
           fi

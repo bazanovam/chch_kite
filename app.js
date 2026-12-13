@@ -394,26 +394,49 @@ async function fetchForecasts(forceRefresh = false) {
       );
     }
 
-    // Apply live Christchurch weather from Scott Park (mpyc.nz) if fresh
+    // Apply live wind from Zephyr (all cities) or Scott Park (mpyc.nz) fallback
+    let appliedZephyr = false;
     try {
-      const liveRes = await fetch(`chch_live.json?t=${Date.now()}`);
-      if (liveRes.ok) {
-        const live = await liveRes.json();
-        const ageMs = live.updatedAt ? Date.now() - Date.parse(live.updatedAt) : Infinity;
-        if (ageMs >= -5 * 60 * 1000 && ageMs <= 2 * 3600 * 1000) {
+      const zRes = await fetch(`live_wind.json?t=${Date.now()}`);
+      if (zRes.ok) {
+        const zData = await zRes.json();
+        const ageMs = zData.updatedAt ? Date.now() - Date.parse(zData.updatedAt) : Infinity;
+        if (ageMs >= -5 * 60 * 1000 && ageMs <= 2 * 3600 * 1000 && zData.spots) {
           for (const spotId of spotIds) {
-            const spot = getSpot(spotId);
-            if ((spot.city || "Christchurch") !== "Christchurch") continue;
+            const entry = zData.spots[spotId];
             const cur = state.forecasts[`${spotId}:${state.model}`]?.current;
-            if (!cur) continue;
-            if (live.tempC != null) cur.temperature_2m = live.tempC;
-            if (live.windKn != null) cur.wind_speed_10m = live.windKn;
-            if (live.gustKn != null) cur.wind_gusts_10m = live.gustKn;
-            if (live.dirDeg != null) cur.wind_direction_10m = live.dirDeg;
+            if (!entry || !cur) continue;
+            if (entry.tempC != null) cur.temperature_2m = entry.tempC;
+            if (entry.windKn != null) cur.wind_speed_10m = entry.windKn;
+            if (entry.gustKn != null) cur.wind_gusts_10m = entry.gustKn;
+            if (entry.dirDeg != null) cur.wind_direction_10m = entry.dirDeg;
+            appliedZephyr = true;
           }
         }
       }
     } catch {}
+
+    if (!appliedZephyr) {
+      try {
+        const liveRes = await fetch(`chch_live.json?t=${Date.now()}`);
+        if (liveRes.ok) {
+          const live = await liveRes.json();
+          const ageMs = live.updatedAt ? Date.now() - Date.parse(live.updatedAt) : Infinity;
+          if (ageMs >= -5 * 60 * 1000 && ageMs <= 2 * 3600 * 1000) {
+            for (const spotId of spotIds) {
+              const spot = getSpot(spotId);
+              if ((spot.city || "Christchurch") !== "Christchurch") continue;
+              const cur = state.forecasts[`${spotId}:${state.model}`]?.current;
+              if (!cur) continue;
+              if (live.tempC != null) cur.temperature_2m = live.tempC;
+              if (live.windKn != null) cur.wind_speed_10m = live.windKn;
+              if (live.gustKn != null) cur.wind_gusts_10m = live.gustKn;
+              if (live.dirDeg != null) cur.wind_direction_10m = live.dirDeg;
+            }
+          }
+        }
+      } catch {}
+    }
   } catch (err) {
     els.sessionsSummary.textContent = `Error fetching forecast: ${err.message}`;
   } finally {
