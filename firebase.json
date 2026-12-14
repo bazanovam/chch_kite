@@ -9,6 +9,28 @@
       "scripts/**",
       ".github/**",
       "README.md"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/live",
+        "function": {
+          "functionId": "getLiveWind",
+          "region": "australia-southeast1"
+        }
+      },
+      {
+        "source": "/api/forecasts",
+        "function": {
+          "functionId": "getForecasts",
+          "region": "australia-southeast1"
+        }
+      }
     ]
-  }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default"
+    }
+  ]
 }
