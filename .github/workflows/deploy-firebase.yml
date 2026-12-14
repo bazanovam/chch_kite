@@ -3,11 +3,6 @@ name: Deploy to Firebase
 on:
   push:
     branches: ["main"]
-    paths-ignore:
-      - "forecasts.json"
-      - "live_wind.json"
-      - "chch_live.json"
-      - ".github/workflows/update-*.yml"
   workflow_dispatch:
 
 jobs:
@@ -22,15 +17,9 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install functions dependencies
-        working-directory: functions
-        run: npm install
-
-      - name: Set Firebase secrets and deploy
+      - name: Deploy Hosting to Firebase (Spark plan)
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          WG_API_KEY: ${{ secrets.WG_API_KEY }}
-          ZEPHYR_API_KEY: ${{ secrets.ZEPHYR_API_KEY }}
         run: |
           if [ -z "$FIREBASE_SA" ]; then
             echo "FIREBASE_SERVICE_ACCOUNT secret is not set yet. Skipping deploy."
@@ -38,7 +27,5 @@ jobs:
           fi
           printf '%s' "$FIREBASE_SA" > /tmp/fb-sa.json
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/fb-sa.json
-          printf '%s' "$WG_API_KEY" | npx -y firebase-tools functions:secrets:set WG_API_KEY --project kiteon-36ac5 --data-file=-
-          printf '%s' "$ZEPHYR_API_KEY" | npx -y firebase-tools functions:secrets:set ZEPHYR_API_KEY --project kiteon-36ac5 --data-file=-
-          npx -y firebase-tools deploy --project kiteon-36ac5 --non-interactive --force
+          npx -y firebase-tools deploy --only hosting --project kiteon-36ac5 --non-interactive
           rm -f /tmp/fb-sa.json
