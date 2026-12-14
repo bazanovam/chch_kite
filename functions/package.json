@@ -2,10 +2,10 @@
   "name": "kiteon-functions",
   "private": true,
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "dependencies": {
-    "firebase-functions": "^6.0.0"
+    "firebase-functions": "^7.4.0"
   }
 }
