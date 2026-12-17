@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17T20:44:08.952Z",
+  "updatedAt": "2026-12-17T21:48:04.340Z",
   "source": "Zephyr",
   "spots": {
     "estuary": {
@@ -7,12 +7,12 @@
       "stationId": "6631d5ddcf26372d5b804062",
       "link": "https://mpyc.nz/weather/",
       "distanceKm": 1.8,
-      "epoch": 1797540001,
-      "tempC": 17,
-      "windKn": 10.3,
+      "epoch": 1797543602,
+      "tempC": 18,
+      "windKn": 13,
       "gustKn": 15.1,
-      "dirDeg": 77,
-      "rawAvgKmh": 19,
+      "dirDeg": 74,
+      "rawAvgKmh": 24,
       "rawGustKmh": 28
     },
     "new_brighton": {
@@ -20,38 +20,38 @@
       "stationId": "6631d5ddcf26372d5b804168",
       "link": "https://www.metservice.com/weather-station-location/93779/national",
       "distanceKm": 1.3,
-      "epoch": 1797540005,
+      "epoch": 1797543605,
       "tempC": 15,
-      "windKn": 10.8,
-      "gustKn": 13,
+      "windKn": 11.9,
+      "gustKn": 14,
       "dirDeg": 135,
-      "rawAvgKmh": 20,
-      "rawGustKmh": 24
+      "rawAvgKmh": 22,
+      "rawGustKmh": 26
     },
     "sumner": {
       "station": "Taylors Mistake",
       "stationId": "6631d5ddcf26372d5b804096",
       "link": "https://holfuy.com/en/weather/327",
       "distanceKm": 1.8,
-      "epoch": 1797540243,
-      "tempC": 19,
+      "epoch": 1797544082,
+      "tempC": 22,
       "windKn": 4.3,
-      "gustKn": 5.9,
-      "dirDeg": 86,
+      "gustKn": 7,
+      "dirDeg": 58,
       "rawAvgKmh": 8,
-      "rawGustKmh": 11
+      "rawGustKmh": 13
     },
     "southshore": {
       "station": "Mount Pleasant Yacht Club",
       "stationId": "6631d5ddcf26372d5b804062",
       "link": "https://mpyc.nz/weather/",
       "distanceKm": 3.1,
-      "epoch": 1797540001,
-      "tempC": 17,
-      "windKn": 10.3,
+      "epoch": 1797543602,
+      "tempC": 18,
+      "windKn": 13,
       "gustKn": 15.1,
-      "dirDeg": 77,
-      "rawAvgKmh": 19,
+      "dirDeg": 74,
+      "rawAvgKmh": 24,
       "rawGustKmh": 28
     },
     "ellesmere": {
@@ -59,25 +59,25 @@
       "stationId": "6631d5ddcf26372d5b8040d0",
       "link": "https://live.harvest.com/?sid=8282",
       "distanceKm": 11.8,
-      "epoch": 1797540006,
-      "tempC": 20,
+      "epoch": 1797543607,
+      "tempC": 24,
       "windKn": 8.6,
-      "gustKn": 17.3,
-      "dirDeg": 359,
+      "gustKn": 19.4,
+      "dirDeg": 347,
       "rawAvgKmh": 16,
-      "rawGustKmh": 32
+      "rawGustKmh": 36
     },
     "little_amst": {
       "station": "Mount Pleasant Yacht Club",
       "stationId": "6631d5ddcf26372d5b804062",
       "link": "https://mpyc.nz/weather/",
       "distanceKm": 2.3,
-      "epoch": 1797540001,
-      "tempC": 17,
-      "windKn": 10.3,
+      "epoch": 1797543602,
+      "tempC": 18,
+      "windKn": 13,
       "gustKn": 15.1,
-      "dirDeg": 77,
-      "rawAvgKmh": 19,
+      "dirDeg": 74,
+      "rawAvgKmh": 24,
       "rawGustKmh": 28
     },
     "muriwai": {
@@ -85,13 +85,13 @@
       "stationId": "6631d5ddcf26372d5b804114",
       "link": "https://ahgpc.weatherstn.com/",
       "distanceKm": 0.7,
-      "epoch": 1797540240,
-      "tempC": 10,
-      "windKn": 1.1,
-      "gustKn": 1.6,
-      "dirDeg": 328,
-      "rawAvgKmh": 2,
-      "rawGustKmh": 3
+      "epoch": 1797544080,
+      "tempC": 13,
+      "windKn": 2.7,
+      "gustKn": 3.8,
+      "dirDeg": 231,
+      "rawAvgKmh": 5,
+      "rawGustKmh": 7
     }
   },
   "cities": {
@@ -100,12 +100,12 @@
       "stationId": "6631d5ddcf26372d5b804062",
       "link": "https://mpyc.nz/weather/",
       "distanceKm": 1.8,
-      "epoch": 1797540001,
-      "tempC": 17,
-      "windKn": 10.3,
+      "epoch": 1797543602,
+      "tempC": 18,
+      "windKn": 13,
       "gustKn": 15.1,
-      "dirDeg": 77,
-      "rawAvgKmh": 19,
+      "dirDeg": 74,
+      "rawAvgKmh": 24,
       "rawGustKmh": 28
     },
     "Lincoln": {
@@ -113,26 +113,26 @@
       "stationId": "6631d5ddcf26372d5b8040d0",
       "link": "https://live.harvest.com/?sid=8282",
       "distanceKm": 11.8,
-      "epoch": 1797540006,
-      "tempC": 20,
+      "epoch": 1797543607,
+      "tempC": 24,
       "windKn": 8.6,
-      "gustKn": 17.3,
-      "dirDeg": 359,
+      "gustKn": 19.4,
+      "dirDeg": 347,
       "rawAvgKmh": 16,
-      "rawGustKmh": 32
+      "rawGustKmh": 36
     },
     "Auckland": {
       "station": "Maukatia (Maori Bay)",
       "stationId": "6631d5ddcf26372d5b804114",
       "link": "https://ahgpc.weatherstn.com/",
       "distanceKm": 0.7,
-      "epoch": 1797540240,
-      "tempC": 10,
-      "windKn": 1.1,
-      "gustKn": 1.6,
-      "dirDeg": 328,
-      "rawAvgKmh": 2,
-      "rawGustKmh": 3
+      "epoch": 1797544080,
+      "tempC": 13,
+      "windKn": 2.7,
+      "gustKn": 3.8,
+      "dirDeg": 231,
+      "rawAvgKmh": 5,
+      "rawGustKmh": 7
     }
   }
 }
